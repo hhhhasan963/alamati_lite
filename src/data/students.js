@@ -15,7 +15,7 @@ export const STUDENTS = [
   {
     id: '2021002', name: 'أحمد يوسف دياب', faculty: 'الآداب', department: 'إنكليزي', year: 'السنة الثالثة',
     semesters: [
-      term('الفصل الأول 2025-2026', [['Advanced Grammar', 3, 30, 41], ['Victorian Literature', 3, 32, 46], ['Phonetics', 2, 28, 38], ['Translation (1)', 3, 33, 49], ['Linguistics', 3, 27, 30]]),
+      term('الفصل الأول 2025-2026', [['Advanced Grammar', 3, 30, 41], ['Victorian Literature', 3, 32, 46], ['Phonetics', 2, 18, 30], ['Translation (1)', 3, 33, 49], ['Linguistics', 3, 27, 30]]),
       term('الفصل الثاني 2025-2026', [['Modern Drama', 3, 34, 50], ['Academic Writing', 2, 35, 52], ['Translation (2)', 3, 33, 47], ['Applied Linguistics', 3, 31, 43], ['Poetry', 3, 36, 51]]),
     ],
   },

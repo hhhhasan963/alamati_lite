@@ -5,6 +5,7 @@ import './styles/base.css';
 import { initNative } from './lib/native.js';
 import { applySettings, loadSettings } from './lib/settings.js';
 import { SettingsProvider } from './lib/SettingsContext.jsx';
+import { LockProvider } from './lib/LockContext.jsx';
 
 // نطبّق السمة قبل أول رسم لتفادي وميض الألوان
 applySettings(loadSettings());
@@ -12,7 +13,9 @@ applySettings(loadSettings());
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <SettingsProvider>
-      <App />
+      <LockProvider>
+        <App />
+      </LockProvider>
     </SettingsProvider>
   </StrictMode>
 );

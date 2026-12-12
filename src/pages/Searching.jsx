@@ -1,9 +1,11 @@
-import TopBar from '../components/TopBar.jsx';
+import Hero, { HeroText } from '../components/Hero.jsx';
 
-export default function Searching({ onBack }) {
+export default function Searching({ onBack, active, faculty, department }) {
   return (
     <main className="screen">
-      <TopBar title="البحث" onBack={onBack} />
+      <Hero title="جاري البحث" onBack={onBack} active={active} sig="search">
+        <HeroText badge={faculty ? `${faculty.name} · ${department}` : undefined} title="جاري البحث" sub="نبحث عن علاماتك" />
+      </Hero>
       <div className="center-msg">
         <div className="spinner" aria-hidden="true" />
         <p>جاري البحث...</p>

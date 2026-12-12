@@ -1,7 +1,7 @@
 {
   "name": "alamati-lite",
   "private": true,
-  "version": "0.0.2",
+  "version": "0.0.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "bump": "node tools/bump-version.mjs",
     "cap:sync": "npm run build && cap sync android",
-    "android": "npm run cap:sync && cap open android"
+    "android": "npm run cap:sync && cap open android",
+    "license": "node tools/license.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",

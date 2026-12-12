@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import TopBar, { IconButton } from '../components/TopBar.jsx';
+import Hero, { HeroChip, HeroText } from '../components/Hero.jsx';
 import ScoreRing from '../components/ScoreRing.jsx';
 import CourseCard from '../components/CourseCard.jsx';
 import ShareSheet from '../components/ShareSheet.jsx';
@@ -7,7 +7,7 @@ import PullIndicator from '../components/PullIndicator.jsx';
 import Icon from '../components/Icon.jsx';
 import { useNow } from '../hooks/useNow.js';
 import { usePullToRefresh } from '../hooks/usePullToRefresh.js';
-import { PASS_MARK, fmt, gradeOf, stats } from '../lib/grades.js';
+import { fmt, gradeOf, passMarkFor, stats } from '../lib/grades.js';
 import { IS_DEMO } from '../data/students.js';
 import { ago, failedPhrase } from '../lib/time.js';
 
@@ -34,29 +34,30 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
   const now = useNow();
   const pull = usePullToRefresh(onRefresh, active && !refreshing);
 
+  const pass = passMarkFor(student.faculty); // 50 للآداب و60 لغيرها
   const all = useMemo(() => student.semesters.flatMap((s) => s.courses), [student]);
-  const total = useMemo(() => stats(all), [all]);
+  const total = useMemo(() => stats(all, pass), [all, pass]);
   const cur = student.semesters[sem];
-  const curStats = useMemo(() => stats(cur.courses), [cur]);
-  const g = gradeOf(total.avg);
+  const curStats = useMemo(() => stats(cur.courses, pass), [cur, pass]);
+  const g = gradeOf(total.avg, pass);
 
   const counts = useMemo(() => {
-    const pass = cur.courses.filter((c) => c.total >= PASS_MARK).length;
-    return { all: cur.courses.length, pass, fail: cur.courses.length - pass };
-  }, [cur]);
+    const ok = cur.courses.filter((c) => c.total >= pass).length;
+    return { all: cur.courses.length, pass: ok, fail: cur.courses.length - ok };
+  }, [cur, pass]);
 
   const view = useMemo(() => {
     let list = cur.courses.slice();
     const nq = norm(q);
     if (nq) list = list.filter((c) => norm(c.name).includes(nq));
-    if (filter === 'pass') list = list.filter((c) => c.total >= PASS_MARK);
-    if (filter === 'fail') list = list.filter((c) => c.total < PASS_MARK);
+    if (filter === 'pass') list = list.filter((c) => c.total >= pass);
+    if (filter === 'fail') list = list.filter((c) => c.total < pass);
     if (sort === 'high') list.sort((a, b) => b.total - a.total);
     else if (sort === 'low') list.sort((a, b) => a.total - b.total);
     else if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
     else if (sort === 'credits') list.sort((a, b) => b.credits - a.credits || a.name.localeCompare(b.name, 'ar'));
     return list;
-  }, [cur, filter, sort, q]);
+  }, [cur, filter, sort, q, pass]);
 
   const filtered = filter !== 'all' || q.trim() !== '';
   const reset = () => {
@@ -67,22 +68,28 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
   return (
     <main className="screen wide">
       <PullIndicator pull={pull} refreshing={refreshing} />
-      <TopBar title="علاماتي" onBack={onNewSearch}>
-        <IconButton icon="refresh" label="تحديث" onClick={onRefresh} disabled={refreshing} spin={refreshing} />
-        <IconButton icon="share" label="مشاركة" onClick={() => setShareOpen(true)} />
-      </TopBar>
+      <Hero
+        title={student.name}
+        onBack={onNewSearch}
+        active={active}
+        sig={student.id}
+        actions={
+          <>
+            <HeroChip icon="refresh" label="تحديث" onClick={onRefresh} disabled={refreshing} spin={refreshing} />
+            <HeroChip icon="share" label="مشاركة" onClick={() => setShareOpen(true)} />
+          </>
+        }
+      >
+        <HeroText
+          badge={`${student.faculty} · ${student.department}`}
+          title={student.name}
+          sub={student.year}
+          meta={<span>الرقم الجامعي <bdi dir="ltr">{student.id}</bdi></span>}
+        />
+      </Hero>
 
       <div className="result">
         <div className="result-side">
-          <section className="student">
-            <div className="avatar" aria-hidden="true">{student.name.trim()[0]}</div>
-            <div>
-              <h2>{student.name}</h2>
-              <p>{student.faculty} · {student.department}</p>
-              <p>{student.year} · الرقم الجامعي <bdi dir="ltr">{student.id}</bdi></p>
-            </div>
-          </section>
-
           <section className={'summary t-' + g.tone}>
             <div className="ring-wrap">
               <ScoreRing value={total.avg} tone={g.tone} />
@@ -116,7 +123,7 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
 
           <div className="sem-head">
             <span>معدل الفصل</span>
-            <b className={'t-' + gradeOf(curStats.avg).tone}>{fmt(curStats.avg)}</b>
+            <b className={'t-' + gradeOf(curStats.avg, pass).tone}>{fmt(curStats.avg)}</b>
           </div>
 
           {counts.fail > 0 && filter !== 'fail' && (
@@ -150,7 +157,7 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
           </div>
 
           {view.length ? (
-            <div className="courses">{view.map((c) => <CourseCard key={c.id} course={c} />)}</div>
+            <div className="courses">{view.map((c) => <CourseCard key={c.id} course={c} pass={pass} />)}</div>
           ) : (
             <div className="empty-list">
               <p>لا توجد مواد مطابقة</p>
