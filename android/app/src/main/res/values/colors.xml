@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- خلفية التطبيق وشاشة البداية (تطابق --bg في src/styles/base.css) -->
+
     <color name="splash_bg">#F4F9FF</color>
     <color name="colorPrimary">#17407F</color>
     <color name="colorPrimaryDark">#0F2D5C</color>

@@ -1,27 +1,44 @@
 import { useMemo, useState } from 'react';
-import Hero, { HeroText } from '../components/Hero.jsx';
+import TopBar from '../components/TopBar.jsx';
 import ScoreRing from '../components/ScoreRing.jsx';
 import Icon from '../components/Icon.jsx';
 import { ConfirmSheet } from '../components/Sheet.jsx';
-import { fmt, gradeOf, passMarkFor, stats } from '../lib/grades.js';
+import { fmt, gradeOf, stats } from '../lib/grades.js';
 import { ago, stamp } from '../lib/time.js';
-import { copyText } from '../lib/clipboard.js';
+
+async function copyText(t) {
+  try {
+    await navigator.clipboard.writeText(t);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = t;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
 
 // الملف الشخصي: بيانات الطالب المسجَّل + ملخص أكاديمي + تسجيل الخروج (نسيان الطالب)
-export default function Profile({ selection, student, fetchedAt, onOpenGrades, onSignOut, onToast, active }) {
+export default function Profile({ selection, student, fetchedAt, onOpenGrades, onSignOut, onToast }) {
   const [confirm, setConfirm] = useState(false);
   const all = useMemo(() => (student ? student.semesters.flatMap((s) => s.courses) : []), [student]);
-  const pass = passMarkFor(student?.faculty ?? selection?.faculty?.name);
-  const total = useMemo(() => stats(all, pass), [all, pass]);
+  const total = useMemo(() => stats(all), [all]);
   const best = useMemo(() => all.reduce((m, c) => (!m || c.total > m.total ? c : m), null), [all]);
   const worst = useMemo(() => all.reduce((m, c) => (!m || c.total < m.total ? c : m), null), [all]);
 
   if (!selection) {
     return (
       <main className="screen">
-        <Hero title="الملف الشخصي" active={active} sig="empty">
-          <HeroText title="الملف الشخصي" sub="لا يوجد طالب مسجَّل" />
-        </Hero>
+        <TopBar title="الملف الشخصي" />
         <div className="center-msg">
           <div className="empty-ico" aria-hidden="true"><Icon name="user" size={34} /></div>
           <p className="big">لا يوجد طالب مسجَّل</p>
@@ -32,23 +49,25 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
     );
   }
 
-  const g = gradeOf(total.avg, pass);
+  const g = gradeOf(total.avg);
   const copy = async () => onToast((await copyText(selection.studentId)) ? 'تم نسخ الرقم الجامعي' : 'تعذّر النسخ');
 
   return (
     <main className="screen">
-      <Hero title={student ? student.name : 'الملف الشخصي'} active={active} sig={selection.studentId + (student ? 1 : 0)}>
-        <HeroText
-          badge={`${selection.faculty.name} · ${selection.department}`}
-          title={student ? student.name : 'طالب بدون علامات'}
-          sub={student ? student.year : 'لم يتم العثور على علامات'}
-          meta={
-            <button onClick={copy} aria-label="نسخ الرقم الجامعي">
-              الرقم الجامعي <bdi dir="ltr">{selection.studentId}</bdi> <Icon name="copy" size={15} />
-            </button>
-          }
-        />
-      </Hero>
+      <TopBar title="الملف الشخصي" />
+
+      <section className="student big">
+        <div className="avatar" aria-hidden="true">{student ? student.name.trim()[0] : <Icon name="user" size={30} />}</div>
+        <div>
+          <h2>{student ? student.name : 'طالب بدون علامات'}</h2>
+          <p>{selection.faculty.name} · {selection.department}</p>
+          {student && <p>{student.year}</p>}
+          <p className="idline">
+            الرقم الجامعي <bdi dir="ltr">{selection.studentId}</bdi>
+            <button className="copy" onClick={copy} aria-label="نسخ الرقم الجامعي"><Icon name="copy" size={16} /></button>
+          </p>
+        </div>
+      </section>
 
       {student ? (
         <>
@@ -73,7 +92,7 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
               </div>
             )}
             {worst && (
-              <div className={'hl ' + 't-' + gradeOf(worst.total, pass).tone}>
+              <div className={'hl ' + 't-' + gradeOf(worst.total).tone}>
                 <span>أضعف مادة</span>
                 <b>{worst.name}</b>
                 <em>{worst.total}</em>
@@ -81,7 +100,9 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
             )}
           </div>
         </>
-      ) : null}
+      ) : (
+        <p className="crumb">لم يتم العثور على علامات لهذا الرقم</p>
+      )}
 
       {fetchedAt && <p className="updated" title={stamp(fetchedAt)}><i aria-hidden="true" />آخر تحديث: {ago(fetchedAt)} · <bdi>{stamp(fetchedAt)}</bdi></p>}
 
@@ -93,7 +114,7 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
       <ConfirmSheet
         open={confirm}
         title="تغيير الطالب؟"
-        message="سيتم حذف الرقم الجامعي والنسخة المحفوظة من هذا الجهاز وتبدأ من اختيار الكلية. تنبيه: ارتباط الجهاز بهذا الطالب يبقى، فلن تستطيع عرض علامات طالب آخر إلا بعد الاشتراك."
+        message="سيتم حذف الرقم الجامعي والنسخة المحفوظة من هذا الجهاز، وستبدأ من اختيار الكلية."
         confirmLabel="نعم، غيّر الطالب"
         onClose={() => setConfirm(false)}
         onConfirm={() => {

@@ -1,8 +1,8 @@
 import { gradeOf } from '../lib/grades.js';
 import Icon from './Icon.jsx';
 
-export default function CourseCard({ course, pass }) {
-  const g = gradeOf(course.total, pass);
+export default function CourseCard({ course }) {
+  const g = gradeOf(course.total);
   const fail = g.tone === 'fail';
   return (
     <article className={'course t-' + g.tone + (fail ? ' is-fail' : '')}>
