@@ -1,0 +1,81 @@
+# يبني APK تجريبياً عند كل push إلى main أو عند التشغيل اليدوي.
+name: Alamati Lite Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Read app version and rename APK
+        id: app_version
+        shell: bash
+        run: |
+          VERSION=$(grep -oE "V[0-9]+\\.[0-9]+" src/version.js | head -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "لم أتمكن من استخراج رقم الإصدار من src/version.js"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "alamati-lite-${VERSION}.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: alamati-lite-${{ steps.app_version.outputs.version }}
+          path: alamati-lite-${{ steps.app_version.outputs.version }}.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Send APK to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APK_FILE: alamati-lite-${{ steps.app_version.outputs.version }}.apk
+          APP_VERSION: ${{ steps.app_version.outputs.version }}
+        run: |
+          set -e
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "يجب إضافة TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID إلى Secrets."
+            exit 1
+          fi
+          curl --fail --silent --show-error \\
+            -F "chat_id=${TELEGRAM_CHAT_ID}" \\
+            -F "caption=علاماتي لايت - ${APP_VERSION}" \\
+            -F "document=@${APK_FILE};type=application/vnd.android.package-archive" \\
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument"
