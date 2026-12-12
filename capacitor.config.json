@@ -1,0 +1,19 @@
+{
+  "appId": "com.alamati_lite.app",
+  "appName": "علاماتي لايت",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "backgroundColor": "#F4F9FF"
+    },
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "LIGHT",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
