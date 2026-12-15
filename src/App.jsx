@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Splash from './components/Splash.jsx';
 import Stepper from './components/Stepper.jsx';
 import { SideNav, TabBar } from './components/Nav.jsx';
@@ -10,6 +11,9 @@ import Result from './pages/Result.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Profile from './pages/Profile.jsx';
 import Settings from './pages/Settings.jsx';
+import Onboarding from './components/Onboarding.jsx';
+import ClaimSheet from './components/ClaimSheet.jsx';
+import LicenseSheet from './components/LicenseSheet.jsx';
 import logo from './assets/logo.png';
 import { FACULTIES } from './data/faculties.js';
 import { APP_VERSION } from './version.js';
@@ -21,6 +25,9 @@ import { clearCache, loadCache, saveCache } from './lib/cache.js';
 import { handleBack } from './lib/backStack.js';
 import { useSettings } from './lib/SettingsContext.jsx';
 import { clearSelection, loadSelection, saveSelection } from './lib/storage.js';
+import { useLock } from './lib/LockContext.jsx';
+import { isFirstLaunch, markLaunched, markOnboarded, needsOnboarding } from './lib/firstRun.js';
+import { decide, studentKey } from './lib/lock.js';
 
 const SEARCH_MS = 3000; // مدة «جاري البحث» عند أول بحث
 const REFRESH_MS = 1200; // مدة محاكاة التحديث
@@ -51,9 +58,22 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [toast, showToast] = useToast();
   const online = useOnline();
+  const lock = useLock();
+  const [pending, setPending] = useState(null); // نتيجة بانتظار تأكيد ربط الجهاز بالطالب
+  const [licenseSheet, setLicenseSheet] = useState(null); // { reason }
 
   const student = data?.student ?? null;
-  const onSplashDone = useCallback(() => setBooting(false), []);
+  // أول تشغيل: 3 ثوانٍ ثم شرح قصير؛ بعده ثانية واحدة فقط
+  const [firstLaunch] = useState(isFirstLaunch);
+  const [intro, setIntro] = useState(needsOnboarding); // يظهر بعد شاشة البداية
+  const onSplashDone = useCallback(() => {
+    markLaunched();
+    setBooting(false);
+  }, []);
+  const closeIntro = useCallback(() => {
+    markOnboarded();
+    setIntro(false);
+  }, []);
 
   // ---- بحث جديد: ننسى الاختيارات والنسخة المحفوظة ونبدأ من اختيار الكلية
   const restart = useCallback(() => {
@@ -68,6 +88,15 @@ export default function App() {
     setTab('home');
   }, []);
 
+  // إلغاء اختيار لم يكتمل (طالب غير مؤكَّد أو ممنوع): نرجع لخطوة الرقم الجامعي ونحتفظ بما كُتب
+  const revertSelection = useCallback(() => {
+    clearSelection();
+    clearCache();
+    setRegistered(false);
+    setData(null);
+    setStep('id');
+  }, []);
+
   // ---- الرجوع خطوة واحدة (نفس منطق السهم وزر أندرويد)
   const back = useCallback(() => {
     if (step === 'department') setStep('faculty');
@@ -79,26 +108,75 @@ export default function App() {
     }
   }, [step, student, restart]);
 
-  // ---- أول بحث: ننتظر 3 ثوانٍ على الأقل ثم نعرض النتيجة (أو خطأ الاتصال)
+  // ---- أول بحث: ننتظر 3 ثوانٍ على الأقل ثم نطبّق قفل «طالب واحد لكل جهاز» قبل عرض أي علامات
+  const lockRef = useRef(lock);
+  lockRef.current = lock;
   useEffect(() => {
     if (step !== 'searching') return undefined;
     let dead = false;
-    Promise.all([fetchStudent(studentId, faculty.name, department).catch((e) => e), sleep(SEARCH_MS)]).then(([r]) => {
+    (async () => {
+      const [r] = await Promise.all([fetchStudent(studentId, faculty.name, department).catch((e) => e), sleep(SEARCH_MS)]);
       if (dead) return;
       if (r instanceof Error) {
         setData({ error: r instanceof OfflineError ? 'offline' : 'error' });
-      } else {
-        const d = { student: r, fetchedAt: Date.now() };
-        setData(d);
-        if (r) saveCache({ studentId, student: r, fetchedAt: d.fetchedAt });
+        setStep('result');
+        return;
       }
-      setStep('result');
-    });
+      if (!r) {
+        setData({ student: null, fetchedAt: Date.now() }); // لا علامات: لا يُربط الجهاز
+        setStep('result');
+        return;
+      }
+      const ls = await lockRef.current.whenReady();
+      if (dead) return;
+      const key = studentKey(faculty.id, studentId);
+      const verdict = decide(ls.lock, key, ls.plan.limit);
+      const d = { student: r, fetchedAt: Date.now() };
+      if (verdict === 'allowed') {
+        setData(d);
+        saveCache({ studentId, student: r, fetchedAt: d.fetchedAt });
+        setStep('result');
+      } else if (verdict === 'new') {
+        setPending({ ...d, key }); // نافذة تأكيد الربط
+      } else {
+        revertSelection();
+        setLicenseSheet({ reason: ls.plan.plan === 'expired' ? 'expired' : 'limit' });
+      }
+    })();
     return () => {
       dead = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
+
+  const confirmClaim = async () => {
+    const p = pending;
+    if (!p) return;
+    await lockRef.current.claim({ k: p.key, id: studentId, f: faculty.id });
+    saveCache({ studentId, student: p.student, fetchedAt: p.fetchedAt });
+    setData({ student: p.student, fetchedAt: p.fetchedAt });
+    setPending(null);
+    setStep('result');
+  };
+  const cancelClaim = () => {
+    setPending(null);
+    revertSelection();
+  };
+
+  // عند الإقلاع: مستخدم قديم لديه طالب محفوظ ولم يُربط بعد → نربطه تلقائياً؛ وإن كان ممنوعاً (انتهى اشتراكه) نعيده للبداية مع نافذة الاشتراك
+  const lockChecked = useRef(false);
+  useEffect(() => {
+    if (!lock.ready || lockChecked.current) return;
+    lockChecked.current = true;
+    if (!saved) return;
+    const key = studentKey(saved.faculty.id, saved.studentId);
+    const v = decide(lock.lock, key, lock.plan.limit);
+    if (v === 'new') lock.claim({ k: key, id: saved.studentId, f: saved.faculty.id });
+    else if (v === 'blocked') {
+      restart();
+      setLicenseSheet({ reason: lock.plan.plan === 'expired' ? 'expired' : 'limit' });
+    }
+  }, [lock, saved, restart]);
 
   // ---- تحديث النتيجة (زر التحديث، السحب للأسفل، أو تلقائياً عند الفتح)
   const sel = useRef({});
@@ -135,6 +213,11 @@ export default function App() {
     if (saved && init.data && settings.autoRefresh && navigator.onLine !== false) refresh({ silent: true });
   }, [booting, saved, init.data, settings.autoRefresh, refresh]);
 
+  // كل صفحة أو تبويب جديد يبدأ من الأعلى (فيعود الهيرو كبيراً)
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab, step]);
+
   // ---- زر رجوع أندرويد: يتجاهل أثناء شاشة البداية، يغلق النوافذ أولاً، ثم يعود للعلامات، ثم يرجع خطوة
   const state = useRef({});
   state.current = { booting, step, tab, back, setTab };
@@ -154,6 +237,7 @@ export default function App() {
     () => showToast('اضغط مرة أخرى للخروج')
   );
 
+  const homeOn = tab === 'home';
   const selection = registered && faculty && studentId ? { faculty, department, studentId } : null;
 
   return (
@@ -161,7 +245,7 @@ export default function App() {
       <div className="shell">
         <aside className="brand">
           <img src={logo} alt="" draggable="false" />
-          <h1>أهلاً بكم في تطبيق علاماتي لايت</h1>
+          <h1>علاماتي لايت</h1>
           <SideNav tab={tab} onTab={setTab} />
           {tab === 'home' && <Stepper step={step} faculty={faculty} department={department} studentId={studentId} />}
           <small className="brand-ver">الإصدار <bdi dir="ltr">{APP_VERSION}</bdi></small>
@@ -171,6 +255,7 @@ export default function App() {
           <div className="pane" hidden={tab !== 'home'}>
             {step === 'faculty' && (
               <Faculty
+                active={homeOn}
                 onPick={(name) => {
                   setFaculty(FACULTIES.find((f) => f.name === name));
                   setStep('department');
@@ -179,6 +264,7 @@ export default function App() {
             )}
             {step === 'department' && (
               <Department
+                active={homeOn}
                 faculty={faculty}
                 onBack={back}
                 onPick={(d) => {
@@ -189,6 +275,7 @@ export default function App() {
             )}
             {step === 'id' && (
               <StudentId
+                active={homeOn}
                 faculty={faculty}
                 department={department}
                 initial={studentId}
@@ -202,7 +289,7 @@ export default function App() {
                 }}
               />
             )}
-            {step === 'searching' && <Searching onBack={back} />}
+            {step === 'searching' && <Searching onBack={back} active={homeOn} faculty={faculty} department={department} />}
             {step === 'result' &&
               (student ? (
                 <Result
@@ -217,6 +304,7 @@ export default function App() {
                 />
               ) : (
                 <NotFound
+                  active={homeOn}
                   kind={data?.error}
                   faculty={faculty}
                   department={department}
@@ -230,6 +318,7 @@ export default function App() {
 
           <div className="pane" hidden={tab !== 'profile'}>
             <Profile
+              active={tab === 'profile'}
               selection={selection}
               student={student}
               fetchedAt={data?.fetchedAt}
@@ -244,6 +333,10 @@ export default function App() {
 
           <div className="pane" hidden={tab !== 'settings'}>
             <Settings
+              active={tab === 'settings'}
+              onOpenLicense={() => setLicenseSheet({ reason: 'settings' })}
+              onShowIntro={() => setIntro(true)}
+              onToast={showToast}
               fetchedAt={data?.fetchedAt}
               hasSaved={registered}
               onClearData={() => {
@@ -255,9 +348,12 @@ export default function App() {
         </div>
       </div>
 
+      <ClaimSheet open={!!pending} student={pending?.student} limit={lock.plan.limit} count={lock.lock.students.length} onConfirm={confirmClaim} onCancel={cancelClaim} />
+      <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} onClose={() => setLicenseSheet(null)} onToast={showToast} />
       <TabBar tab={tab} onTab={setTab} />
-      {booting && <Splash onDone={onSplashDone} />}
-      {toast && <div className="toast" role="status">{toast}</div>}
+      <Onboarding open={intro && !booting} onDone={closeIntro} />
+      {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 3000 : 1000} />}
+      {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import TopBar from '../components/TopBar.jsx';
+import Hero, { HeroText } from '../components/Hero.jsx';
 
 // يحوّل الأرقام العربية (٠-٩ و۰-۹) إلى لاتينية ويحذف أي غير رقم
 const clean = (s) =>
@@ -8,7 +8,7 @@ const clean = (s) =>
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/\D/g, '');
 
-export default function StudentId({ faculty, department, initial = '', onSubmit, onBack }) {
+export default function StudentId({ faculty, department, initial = '', onSubmit, onBack, active }) {
   const [id, setId] = useState(initial); // يحتفظ بالرقم عند الرجوع إليه
   const ok = id.length > 0;
 
@@ -19,10 +19,11 @@ export default function StudentId({ faculty, department, initial = '', onSubmit,
 
   return (
     <main className="screen">
-      <TopBar title="الرقم الجامعي" onBack={onBack} />
-      <p className="crumb">{faculty.name} · {department}</p>
+      <Hero title="الرقم الجامعي" onBack={onBack} active={active} sig={faculty.id + department}>
+        <HeroText badge={`${faculty.name} · ${department}`} title="الرقم الجامعي" sub="أدخل رقمك الجامعي للبحث عن علاماتك" />
+      </Hero>
       <form className="idform" onSubmit={submit}>
-        <label htmlFor="sid">أدخل رقمك الجامعي</label>
+        <label htmlFor="sid" className="sr">أدخل رقمك الجامعي</label>
         <input
           id="sid"
           value={id}

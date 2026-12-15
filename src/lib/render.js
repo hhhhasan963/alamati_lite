@@ -1,5 +1,5 @@
 // رسم صورة النتيجة على Canvas (للمشاركة كصورة أو PDF). دائماً بألوان فاتحة ليسهل طباعتها.
-import { fmt, gradeOf, stats } from './grades.js';
+import { fmt, gradeOf, passMarkFor, stats } from './grades.js';
 import { IS_DEMO } from '../data/students.js';
 import { APP_VERSION } from '../version.js';
 import logoUrl from '../assets/logo.png';
@@ -56,9 +56,10 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
   } catch {}
   const logo = await loadImage(logoUrl).catch(() => null);
 
+  const pass = passMarkFor(student.faculty);
   const all = student.semesters.flatMap((s) => s.courses);
-  const total = stats(all);
-  const g = gradeOf(total.avg);
+  const total = stats(all, pass);
+  const g = gradeOf(total.avg, pass);
 
   let H = M + HEAD_H + 20 + SUM_H + 10;
   for (const s of semesters) H += TITLE_H + s.courses.length * (ROW_H + ROW_GAP);
@@ -122,8 +123,8 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
 
   // ---- الفصول
   for (const sem of semesters) {
-    const ss = stats(sem.courses);
-    const sg = gradeOf(ss.avg);
+    const ss = stats(sem.courses, pass);
+    const sg = gradeOf(ss.avg, pass);
     y += 14;
     text(ctx, sem.name.replace(/(\d{4}-\d{4})/, '\u2066$1\u2069'), W - M - 6, y + 40, { size: 34, weight: 800, color: C.ink });
     const pill = `معدل الفصل ${fmt(ss.avg)}`;
@@ -136,7 +137,7 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
     y += TITLE_H - 14;
 
     for (const c of sem.courses) {
-      const cg = gradeOf(c.total);
+      const cg = gradeOf(c.total, pass);
       const [col, bg] = C.tone[cg.tone];
       const failed = cg.tone === 'fail';
       ctx.fillStyle = failed ? C.failTint : C.card;
