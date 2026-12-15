@@ -1,5 +1,6 @@
 // رسم صورة النتيجة على Canvas (للمشاركة كصورة أو PDF). دائماً بألوان فاتحة ليسهل طباعتها.
-import { bestAttempts, fmt, gradeOf, passMarkFor, stats } from './grades.js';
+import { current, fmt, gradeOf, isPass, passMarkFor, stats } from './grades.js';
+import { yearName } from './api.js';
 import { APP_VERSION } from '../version.js';
 import logoUrl from '../assets/logo.png';
 
@@ -45,10 +46,10 @@ const loadImage = (src) =>
     i.src = src;
   });
 
-const ROW_H = 118, ROW_GAP = 14, HEAD_H = 210, SUM_H = 190, TITLE_H = 76, FOOT_H = 96;
+const ROW_H = 84, ROW_GAP = 12, HEAD_H = 210, SUM_H = 190, TITLE_H = 76, FOOT_H = 96;
 
-// يرجع Canvas جاهزاً. semesters: الفصول المراد رسمها (مصفوفة من student.semesters)
-export async function renderResultCanvas({ student, semesters, fetchedAt }) {
+// يرجع Canvas جاهزاً: المواد مجمّعة حسب سنة المادة، بآخر علامة لكل مادة
+export async function renderResultCanvas({ student, fetchedAt }) {
   try {
     await document.fonts.load(`700 40px Cairo`);
     await document.fonts.load(`500 28px Cairo`);
@@ -56,12 +57,13 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
   const logo = await loadImage(logoUrl).catch(() => null);
 
   const pass = passMarkFor(student.faculty);
-  const all = bestAttempts(student.semesters);
+  const all = current(student);
+  const years = [...new Set(all.map((c) => c.year))].sort((a, b) => a - b);
   const total = stats(all, pass);
   const g = gradeOf(total.avg, pass);
 
   let H = M + HEAD_H + 20 + SUM_H + 10;
-  for (const s of semesters) H += TITLE_H + s.courses.length * (ROW_H + ROW_GAP);
+  H += TITLE_H * years.length + all.length * (ROW_H + ROW_GAP);
   H += FOOT_H;
 
   const cv = document.createElement('canvas');
@@ -112,62 +114,49 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
   text(ctx, (total.avg == null ? '—' : fmt(total.avg)), cx, cy + 6, { size: 46, weight: 800, color: tc, align: 'center' });
   text(ctx, 'المعدل العام', cx, cy + 36, { size: 18, weight: 500, color: C.muted, align: 'center' });
   const kx = cx - R - 40;
-  const rows = [['التقدير العام', g.label], ['مواد غير منجزة', `${total.count - total.passed}`], ['مواد ناجحة', `${total.passed}/${total.count}`]];
+  const rows = [['التقدير العام', g.label], ['مواد غير ناجحة', `${total.failed}`], ['مواد ناجحة', `${total.passed}/${total.count}`]];
   rows.forEach(([k, v], i) => {
     const ry = y + 62 + i * 52;
     text(ctx, k, kx, ry, { size: 26, weight: 500, color: C.muted });
-    text(ctx, v, M + 44, ry, { size: 30, weight: 800, color: i === 2 && total.failed ? C.tone.fail[0] : C.ink, align: 'left' });
+    text(ctx, v, M + 44, ry, { size: 30, weight: 800, color: i === 1 && total.failed ? C.tone.fail[0] : C.ink, align: 'left' });
   });
   y += SUM_H + 10;
 
-  // ---- الفصول
-  for (const sem of semesters) {
-    const ss = stats(sem.courses, pass);
-    const sg = gradeOf(ss.avg, pass);
+  // ---- السنوات
+  for (const yr of years) {
+    const courses = all.filter((c) => c.year === yr);
+    const ss = stats(courses, pass);
+    const ytone = ss.avg != null && ss.avg >= pass ? C.tone.vg : C.tone.fail;
     y += 14;
-    text(ctx, sem.name.replace(/(\d{4}-\d{4})/, '\u2066$1\u2069'), W - M - 6, y + 40, { size: 34, weight: 800, color: C.ink });
-    const pill = `معدل الفصل ${(ss.avg == null ? '—' : fmt(ss.avg))}`;
+    text(ctx, yearName(yr), W - M - 6, y + 40, { size: 34, weight: 800, color: C.ink });
+    const pill = `المعدل ${ss.avg == null ? '—' : fmt(ss.avg)}`;
     ctx.font = `800 26px ${FONT}`;
     const pw = ctx.measureText(pill).width + 40;
-    ctx.fillStyle = C.tone[sg.tone][1];
+    ctx.fillStyle = ytone[1];
     rr(ctx, M + 6, y + 8, pw, 48, 24);
     ctx.fill();
-    text(ctx, pill, M + 6 + pw / 2, y + 41, { size: 26, weight: 800, color: C.tone[sg.tone][0], align: 'center' });
+    text(ctx, pill, M + 6 + pw / 2, y + 41, { size: 26, weight: 800, color: ytone[0], align: 'center' });
     y += TITLE_H - 14;
 
-    for (const c of sem.courses) {
-      const cg = gradeOf(c.score, pass);
-      const [col, bg] = C.tone[cg.tone];
-      const failed = cg.tone === 'fail';
-      ctx.fillStyle = failed ? C.failTint : C.card;
-      rr(ctx, M, y, W - 2 * M, ROW_H, 26);
+    for (const c of courses) {
+      const ok = isPass(c, pass);
+      const [col, bg] = ok ? C.tone.vg : C.tone.fail;
+      ctx.fillStyle = ok ? C.card : C.failTint;
+      rr(ctx, M, y, W - 2 * M, ROW_H, 24);
       ctx.fill();
-      ctx.strokeStyle = failed ? '#F6CACA' : C.line;
+      ctx.strokeStyle = ok ? C.line : '#F6CACA';
       ctx.lineWidth = 3;
       ctx.stroke();
       ctx.fillStyle = col;
       rr(ctx, W - M - 10, y + 16, 10, ROW_H - 32, 5);
       ctx.fill();
-      text(ctx, c.name, W - M - 34, y + 46, { size: 32, weight: 800, color: C.ink, maxW: 600 });
-      text(ctx, [c.theory && `النظري ${c.theory}`, c.practical && `العملي ${c.practical}`].filter(Boolean).join(' · '), W - M - 34, y + 84, { size: 24, weight: 500, color: C.muted, maxW: 640 });
-      text(ctx, c.total, M + 34, y + 70, { size: 56, weight: 800, color: col, align: 'left' });
-      if (c.score != null) {
-        ctx.font = `700 24px ${FONT}`;
-        const bw = ctx.measureText(cg.label).width + 34;
-        ctx.fillStyle = bg;
-        rr(ctx, M + 150, y + 36, bw, 40, 20);
-        ctx.fill();
-        text(ctx, cg.label, M + 150 + bw / 2, y + 65, { size: 24, weight: 700, color: col, align: 'center' });
-      }
-      // شريط التقدم (يمتلئ من اليمين)
-      const bx = M + 34, bwid = W - 2 * M - 68 - 20;
+      text(ctx, c.name, W - M - 34, y + ROW_H / 2 + 11, { size: 32, weight: 700, color: C.ink, maxW: 660 });
+      ctx.font = `800 36px ${FONT}`;
+      const tw = Math.max(90, ctx.measureText(c.total).width + 36);
       ctx.fillStyle = bg;
-      rr(ctx, bx, y + ROW_H - 22, bwid, 8, 4);
+      rr(ctx, M + 24, y + 14, tw, ROW_H - 28, 20);
       ctx.fill();
-      ctx.fillStyle = col;
-      const fw = (bwid * Math.max(0, Math.min(100, c.score ?? 0))) / 100;
-      rr(ctx, bx + bwid - fw, y + ROW_H - 22, fw, 8, 4);
-      ctx.fill();
+      text(ctx, c.total, M + 24 + tw / 2, y + ROW_H / 2 + 12, { size: 36, weight: 800, color: col, align: 'center' });
       y += ROW_H + ROW_GAP;
     }
   }

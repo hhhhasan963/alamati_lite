@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Hero, { HeroChip } from '../components/Hero.jsx';
 import ScoreRing from '../components/ScoreRing.jsx';
 import CourseCard from '../components/CourseCard.jsx';
@@ -7,8 +7,9 @@ import PullIndicator from '../components/PullIndicator.jsx';
 import Icon from '../components/Icon.jsx';
 import { useNow } from '../hooks/useNow.js';
 import { usePullToRefresh } from '../hooks/usePullToRefresh.js';
-import { bestAttempts, fmt, gradeOf, passMarkFor, stats } from '../lib/grades.js';
-import { ago, failedPhrase } from '../lib/time.js';
+import { current, fmt, gradeOf, isPass, passMarkFor, stats } from '../lib/grades.js';
+import { yearName } from '../lib/api.js';
+import { ago } from '../lib/time.js';
 
 // بحث عربي متسامح: يتجاهل التشكيل واختلاف الألف والياء/الألف المقصورة والتاء المربوطة
 const norm = (s) =>
@@ -23,8 +24,6 @@ const SORTS = [
 
 // صفحة عرض علامات الطالب: بطاقة الطالب + المعدل + الفصول + بحث/تصفية/ترتيب + مشاركة + تحديث
 export default function Result({ student, fetchedAt, refreshing, online, active, onRefresh, onBack, onNewSearch, onToast }) {
-  const [semRaw, setSem] = useState(student.semesters.length - 1); // أحدث فصل افتراضياً
-  const sem = Math.min(semRaw, student.semesters.length - 1);
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('default');
   const [q, setQ] = useState('');
@@ -33,47 +32,33 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
   const pull = usePullToRefresh(onRefresh, active && !refreshing);
 
   const pass = passMarkFor(student.faculty); // 50 للآداب و60 لغيرها
-  const all = useMemo(() => bestAttempts(student.semesters), [student]);
+  const all = useMemo(() => current(student), [student]);
   const total = useMemo(() => stats(all, pass), [all, pass]);
-  const cur = student.semesters[sem] ?? { courses: [] };
-  const curStats = useMemo(() => stats(cur.courses, pass), [cur, pass]);
   const g = gradeOf(total.avg, pass);
+  const lastYear = all.reduce((m, c) => Math.max(m, c.year || 0), 0);
+  const [openYears, setOpenYears] = useState(() => new Set([lastYear]));
+  const toggle = (y) =>
+    setOpenYears((o) => {
+      const n = new Set(o);
+      n.has(y) ? n.delete(y) : n.add(y);
+      return n;
+    });
 
-  const counts = useMemo(() => {
-    const s = stats(cur.courses, pass);
-    return { all: s.count, pass: s.passed, fail: s.failed };
-  }, [cur, pass]);
-  const tabs = useRef(null);
-  useEffect(() => {
-    const box = tabs.current;
-    const on = box?.querySelector('.on');
-    if (!active || !on) return;
-    const a = on.getBoundingClientRect();
-    const b = box.getBoundingClientRect();
-    box.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
-  }, [sem, active]);
+  const counts = useMemo(() => ({ all: total.count, pass: total.passed, fail: total.failed }), [total]);
 
-  const view = useMemo(() => {
-    let list = cur.courses.slice();
+  const groups = useMemo(() => {
+    let list = all.slice();
     const nq = norm(q);
     if (nq) list = list.filter((c) => norm(c.name).includes(nq));
-    if (filter === 'pass') list = list.filter((c) => c.score != null && c.score >= pass);
-    if (filter === 'fail') list = list.filter((c) => c.score != null && c.score < pass);
+    if (filter === 'pass') list = list.filter((c) => isPass(c, pass));
+    if (filter === 'fail') list = list.filter((c) => !isPass(c, pass));
     if (sort === 'high') list.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
     else if (sort === 'low') list.sort((a, b) => (a.score ?? 101) - (b.score ?? 101));
     else if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-    return list;
-  }, [cur, filter, sort, q, pass]);
-
-  // أسهم لوحة المفاتيح بين تبويبات الفصول (السهم الأيمن = السابق في RTL)
-  const onTabsKey = (e) => {
-    const d = { ArrowRight: -1, ArrowLeft: 1 }[e.key];
-    if (!d) return;
-    e.preventDefault();
-    const n = (sem + d + student.semesters.length) % student.semesters.length;
-    setSem(n);
-    requestAnimationFrame(() => document.getElementById(`semtab-${n}`)?.focus());
-  };
+    const by = new Map();
+    for (const c of list) by.set(c.year, [...(by.get(c.year) ?? []), c]);
+    return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([year, courses]) => ({ year, courses, avg: stats(courses, pass).avg }));
+  }, [all, filter, sort, q, pass]);
 
   const filtered = filter !== 'all' || q.trim() !== '';
   const reset = () => {
@@ -113,8 +98,8 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
             </div>
             <ul className="kpis">
               <li><b>{g.label}</b><span>التقدير العام</span></li>
-              <li><b>{total.count - total.passed}</b><span>مواد غير منجزة</span></li>
-              <li className={total.failed ? 'bad' : ''}><b>{total.passed}/{total.count}</b><span>مواد ناجحة</span></li>
+              <li className={total.failed ? 'bad' : ''}><b>{total.failed}</b><span>مواد غير ناجحة</span></li>
+              <li><b>{total.passed}/{total.count}</b><span>مواد ناجحة</span></li>
             </ul>
           </section>
 
@@ -125,27 +110,10 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
         </div>
 
         <div className="result-main">
-          <div ref={tabs} className="tabs" role="tablist" aria-label="الفصول الدراسية" onKeyDown={onTabsKey}>
-            {student.semesters.map((s, i) => {
-              const m = s.name.match(/^(.*?)\s*(\d{4}-\d{4})$/);
-              return (
-                <button key={s.name} role="tab" id={`semtab-${i}`} aria-controls="sempanel" aria-selected={i === sem} tabIndex={i === sem ? 0 : -1} className={i === sem ? 'on' : ''} onClick={() => setSem(i)}>
-                  <span>{m ? m[1] : s.name}</span>
-                  {m && <small><bdi dir="ltr">{m[2]}</bdi></small>}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="sem-head">
-            <span>معدل الفصل</span>
-            <b className={'t-' + gradeOf(curStats.avg, pass).tone}>{curStats.avg == null ? '—' : fmt(curStats.avg)}</b>
-          </div>
-
           {counts.fail > 0 && filter !== 'fail' && (
             <div className="alert t-fail" role="alert">
               <Icon name="alert" size={20} />
-              <span>لديك {failedPhrase(counts.fail)} في هذا الفصل</span>
+              <span>لديك {counts.fail === 1 ? 'مادة غير ناجحة' : counts.fail === 2 ? 'مادتان غير ناجحتان' : counts.fail <= 10 ? `${counts.fail} مواد غير ناجحة` : `${counts.fail} مادة غير ناجحة`}</span>
               <button onClick={() => { setQ(''); setFilter('fail'); }}>عرض</button>
             </div>
           )}
@@ -157,7 +125,7 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
             </label>
             <div className="filterrow">
               <div className="chips" role="group" aria-label="تصفية المواد">
-                {[['all', 'الكل'], ['pass', 'ناجح'], ['fail', 'راسب']].map(([k, label]) => (
+                {[['all', 'الكل'], ['pass', 'ناجح'], ['fail', 'غير ناجح']].map(([k, label]) => (
                   <button key={k} className={'chip' + (k === 'fail' ? ' f' : '') + (filter === k ? ' on' : '')} aria-pressed={filter === k} onClick={() => setFilter(k)}>
                     {label} <bdi>{counts[k]}</bdi>
                   </button>
@@ -172,8 +140,24 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
             </div>
           </div>
 
-          {view.length ? (
-            <div className="courses" id="sempanel" role="tabpanel" aria-labelledby={`semtab-${sem}`}>{view.map((c) => <CourseCard key={c.id} course={c} pass={pass} />)}</div>
+          {groups.length ? (
+            <div className="years">
+              {groups.map((gr) => {
+                const open = filtered || openYears.has(gr.year);
+                const tone = gr.avg != null && gr.avg >= pass ? 't-vg' : 't-fail';
+                return (
+                  <section key={gr.year} className="year">
+                    <button type="button" className="year-head" aria-expanded={open} onClick={() => toggle(gr.year)}>
+                      <span className={'chev' + (open ? ' open' : '')}><Icon name="back" size={18} /></span>
+                      <b>{yearName(gr.year)}</b>
+                      <small>{gr.courses.length} مواد</small>
+                      <em className={tone}>{gr.avg == null ? '—' : fmt(gr.avg)}</em>
+                    </button>
+                    {open && <div className="courses">{gr.courses.map((c) => <CourseCard key={c.id} course={c} pass={pass} />)}</div>}
+                  </section>
+                );
+              })}
+            </div>
           ) : (
             <div className="empty-list">
               <p>لا توجد مواد مطابقة</p>
@@ -185,7 +169,7 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
         </div>
       </div>
 
-      <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} student={student} semIndex={sem} fetchedAt={fetchedAt} onToast={onToast} />
+      <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} student={student} fetchedAt={fetchedAt} onToast={onToast} />
     </main>
   );
 }

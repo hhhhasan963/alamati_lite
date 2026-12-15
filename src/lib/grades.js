@@ -15,26 +15,25 @@ export function gradeOf(score, pass = DEFAULT_PASS) {
   return { label: 'راسب', tone: 'fail' };
 }
 
-// معدل بسيط للمواد التي لها علامة رقمية. يرجع null إذا لا علامات.
+// المادة بآخر محاولة: { id, name, year, ...آخر محاولة, prev: المحاولات السابقة (الأحدث أولاً) }
+export const current = (student) =>
+  student.subjects.map((s) => {
+    const last = s.attempts[s.attempts.length - 1];
+    return { id: s.id, name: s.name, year: s.year, ...last, prev: s.attempts.slice(0, -1).reverse() };
+  });
+
+export const isPass = (c, pass) => c.score != null && c.score >= pass;
+
+// معدل بسيط للمواد التي لها علامة رقمية. غير الناجح = راسب أو غائب أو محروم...
 export function stats(courses, pass = DEFAULT_PASS) {
   const scored = courses.filter((c) => c.score != null);
-  const passed = scored.filter((c) => c.score >= pass).length;
+  const passed = courses.filter((c) => isPass(c, pass)).length;
   return {
     avg: scored.length ? scored.reduce((s, c) => s + c.score, 0) / scored.length : null,
     count: courses.length,
     passed,
-    failed: scored.length - passed,
+    failed: courses.length - passed,
   };
-}
-
-// أفضل محاولة لكل مادة عبر كل الدورات
-export function bestAttempts(semesters) {
-  const best = new Map();
-  for (const c of semesters.flatMap((s) => s.courses)) {
-    const old = best.get(c.id);
-    if (!old || (c.score ?? -1) > (old.score ?? -1)) best.set(c.id, c);
-  }
-  return [...best.values()];
 }
 
 export const fmt = (n) => (Math.round(n * 10) / 10).toFixed(1);

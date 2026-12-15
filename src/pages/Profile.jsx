@@ -3,14 +3,14 @@ import Hero, { HeroText } from '../components/Hero.jsx';
 import ScoreRing from '../components/ScoreRing.jsx';
 import Icon from '../components/Icon.jsx';
 import { ConfirmSheet } from '../components/Sheet.jsx';
-import { bestAttempts, fmt, gradeOf, passMarkFor, stats } from '../lib/grades.js';
+import { current, fmt, gradeOf, passMarkFor, stats } from '../lib/grades.js';
 import { ago, stamp } from '../lib/time.js';
 import { copyText } from '../lib/clipboard.js';
 
 // الملف الشخصي: بيانات الطالب المسجَّل + ملخص أكاديمي + تسجيل الخروج (نسيان الطالب)
 export default function Profile({ selection, student, fetchedAt, onOpenGrades, onSignOut, onToast, onBack, active }) {
   const [confirm, setConfirm] = useState(false);
-  const all = useMemo(() => (student ? bestAttempts(student.semesters).filter((c) => c.score != null) : []), [student]);
+  const all = useMemo(() => (student ? current(student).filter((c) => c.score != null) : []), [student]);
   const pass = passMarkFor(student?.faculty ?? selection?.faculty?.name);
   const total = useMemo(() => stats(all, pass), [all, pass]);
   const best = useMemo(() => all.reduce((m, c) => (!m || c.score > m.score ? c : m), null), [all]);
@@ -59,8 +59,8 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
             </div>
             <ul className="kpis">
               <li><b>{g.label}</b><span>التقدير العام</span></li>
-              <li><b>{total.passed}/{bestAttempts(student.semesters).length}</b><span>مواد ناجحة</span></li>
-              <li><b>{student.semesters.length}</b><span>الفصول</span></li>
+              <li><b>{total.passed}/{student.subjects.length}</b><span>مواد ناجحة</span></li>
+              <li><b>{student.subjects.length}</b><span>المواد</span></li>
             </ul>
           </section>
 
