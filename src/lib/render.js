@@ -114,7 +114,7 @@ export async function renderResultCanvas({ student, fetchedAt }) {
   text(ctx, (total.avg == null ? '—' : fmt(total.avg)), cx, cy + 6, { size: 46, weight: 800, color: tc, align: 'center' });
   text(ctx, 'المعدل العام', cx, cy + 36, { size: 18, weight: 500, color: C.muted, align: 'center' });
   const kx = cx - R - 40;
-  const rows = [['التقدير العام', g.label], ['مواد غير ناجحة', `${total.failed}`], ['مواد ناجحة', `${total.passed}/${total.count}`]];
+  const rows = [['التقدير العام', g.label], ['مواد غير ناجحة', `${total.failed}`], ['مواد ناجحة', `${total.passed}`]];
   rows.forEach(([k, v], i) => {
     const ry = y + 62 + i * 52;
     text(ctx, k, kx, ry, { size: 26, weight: 500, color: C.muted });

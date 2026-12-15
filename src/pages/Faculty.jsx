@@ -15,7 +15,7 @@ export default function Faculty({ onPick, active }) {
       <OptionList items={items} onPick={onPick} />
       {status === 'loading' && <p className="crumb" role="status">جاري تحميل الكليات...</p>}
       {status === 'error' && (
-        <div className="center-msg">
+        <div className="retry">
           <p className="crumb">تعذّر تحميل الكليات، تأكد من الاتصال</p>
           <button className="primary" onClick={loadCatalog}>إعادة المحاولة</button>
         </div>

@@ -76,6 +76,13 @@ export default function Settings({ fetchedAt, hasSaved, onClearData, onDeleteAcc
         </div>
         <div className="row">
           <div>
+            <b>تنبيه المواد غير الناجحة</b>
+            <small>يظهر في صفحة علاماتي عند وجود مواد غير ناجحة</small>
+          </div>
+          <Switch label="تنبيه المواد غير الناجحة" checked={settings.failAlert} onChange={(failAlert) => update({ failAlert })} />
+        </div>
+        <div className="row">
+          <div>
             <b>آخر تحديث</b>
             <small>{fetchedAt ? stamp(fetchedAt) : 'لا توجد بيانات محفوظة'}</small>
           </div>

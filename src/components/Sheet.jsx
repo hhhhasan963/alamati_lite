@@ -15,10 +15,16 @@ export default function Sheet({ open, onClose, title, children }) {
 
   useEffect(() => {
     if (!open) return undefined;
+    const html = document.documentElement;
+    const prev = [html.style.overflow, document.body.style.overflow];
+    html.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
     const off = pushBack(() => close.current());
     const key = (e) => e.key === 'Escape' && close.current();
     window.addEventListener('keydown', key);
     return () => {
+      html.style.overflow = prev[0];
+      document.body.style.overflow = prev[1];
       off();
       window.removeEventListener('keydown', key);
     };

@@ -497,3 +497,9 @@ button.course.t-fail{background:var(--failtint)}
 .c-prow b.bad{color:#b52828}
 :root[data-theme="dark"] .c-prow b.ok{color:#7dd3fc}
 :root[data-theme="dark"] .c-prow b.bad{color:#fca5a5}
+
+.retry{display:grid;justify-items:center;gap:12px;padding:6px 0 10px}
+.retry .primary{width:100%;max-width:340px}
+.alert-x{flex:none;display:grid;place-items:center;width:36px;height:36px;min-width:36px!important;padding:0!important;border-radius:50%!important;background:transparent!important;color:var(--ct)!important}
+.sheet-wrap{overscroll-behavior:contain;touch-action:none}
+.sheet{touch-action:pan-y;max-height:92vh;overflow-y:auto;overscroll-behavior:contain}

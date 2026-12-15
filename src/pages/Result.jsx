@@ -5,6 +5,7 @@ import CourseCard from '../components/CourseCard.jsx';
 import ShareSheet from '../components/ShareSheet.jsx';
 import PullIndicator from '../components/PullIndicator.jsx';
 import Icon from '../components/Icon.jsx';
+import { useSettings } from '../lib/SettingsContext.jsx';
 import { useNow } from '../hooks/useNow.js';
 import { usePullToRefresh } from '../hooks/usePullToRefresh.js';
 import { current, fmt, gradeOf, isPass, passMarkFor, stats } from '../lib/grades.js';
@@ -29,14 +30,14 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
   const [q, setQ] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
   const now = useNow();
+  const { settings, update } = useSettings();
   const pull = usePullToRefresh(onRefresh, active && !refreshing);
 
   const pass = passMarkFor(student.faculty); // 50 للآداب و60 لغيرها
   const all = useMemo(() => current(student), [student]);
   const total = useMemo(() => stats(all, pass), [all, pass]);
   const g = gradeOf(total.avg, pass);
-  const lastYear = all.reduce((m, c) => Math.max(m, c.year || 0), 0);
-  const [openYears, setOpenYears] = useState(() => new Set([lastYear]));
+  const [openYears, setOpenYears] = useState(() => new Set());
   const toggle = (y) =>
     setOpenYears((o) => {
       const n = new Set(o);
@@ -99,7 +100,7 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
             <ul className="kpis">
               <li><b>{g.label}</b><span>التقدير العام</span></li>
               <li className={total.failed ? 'bad' : ''}><b>{total.failed}</b><span>مواد غير ناجحة</span></li>
-              <li><b>{total.passed}/{total.count}</b><span>مواد ناجحة</span></li>
+              <li><b>{total.passed}</b><span>مواد ناجحة</span></li>
             </ul>
           </section>
 
@@ -110,11 +111,12 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
         </div>
 
         <div className="result-main">
-          {counts.fail > 0 && filter !== 'fail' && (
+          {settings.failAlert && counts.fail > 0 && filter !== 'fail' && (
             <div className="alert t-fail" role="alert">
               <Icon name="alert" size={20} />
               <span>لديك {counts.fail === 1 ? 'مادة غير ناجحة' : counts.fail === 2 ? 'مادتان غير ناجحتان' : counts.fail <= 10 ? `${counts.fail} مواد غير ناجحة` : `${counts.fail} مادة غير ناجحة`}</span>
               <button onClick={() => { setQ(''); setFilter('fail'); }}>عرض</button>
+              <button className="alert-x" aria-label="إخفاء التنبيه" onClick={() => { update({ failAlert: false }); onToast('يمكنك إعادته من الإعدادات'); }}><Icon name="x" size={16} /></button>
             </div>
           )}
 
@@ -165,7 +167,6 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
             </div>
           )}
 
-          <button className="ghost" onClick={onNewSearch}>بحث جديد</button>
         </div>
       </div>
 

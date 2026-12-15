@@ -44,7 +44,7 @@ public class DeviceLockPlugin extends Plugin {
             BlockstoreClient client = Blockstore.getClient(getContext());
             StoreBytesData request = new StoreBytesData.Builder()
                     .setBytes(value.getBytes(StandardCharsets.UTF_8))
-                    .setKeys(Arrays.asList(key))
+                    .setKey(key)
                     .build();
             client.storeBytes(request)
                     .addOnSuccessListener(result -> call.resolve())

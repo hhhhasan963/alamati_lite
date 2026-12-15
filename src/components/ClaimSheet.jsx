@@ -12,7 +12,7 @@ export default function ClaimSheet({ open, student, limit, count, onConfirm, onC
         </div>
       )}
       <p className="sheet-msg">
-        سيُربط هذا الجهاز بهذا الطالب ({count + 1} من {limit}).{' '}
+        سيُربط هذا الجهاز بهذا الطالب.{' '}
         {limit === 1 ? 'لن تستطيع عرض علامات طالب آخر على هذا الجهاز إلا بعد الاشتراك.' : 'يمكنك إضافة طلاب آخرين حتى حدّ اشتراكك.'}
       </p>
       <div className="sheet-actions">

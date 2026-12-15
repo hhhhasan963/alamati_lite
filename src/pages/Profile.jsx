@@ -59,7 +59,7 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
             </div>
             <ul className="kpis">
               <li><b>{g.label}</b><span>التقدير العام</span></li>
-              <li><b>{total.passed}/{student.subjects.length}</b><span>مواد ناجحة</span></li>
+              <li><b>{total.passed}</b><span>مواد ناجحة</span></li>
               <li><b>{student.subjects.length}</b><span>المواد</span></li>
             </ul>
           </section>
