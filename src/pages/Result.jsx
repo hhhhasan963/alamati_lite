@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import Hero, { HeroChip, HeroText } from '../components/Hero.jsx';
+import Hero, { HeroChip } from '../components/Hero.jsx';
 import ScoreRing from '../components/ScoreRing.jsx';
 import CourseCard from '../components/CourseCard.jsx';
 import ShareSheet from '../components/ShareSheet.jsx';
@@ -80,9 +80,9 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
       <PullIndicator pull={pull} refreshing={refreshing} />
       <Hero
         title={student.name}
-        onBack={onNewSearch}
+        bar={3}
         active={active}
-        sig={student.id}
+        sig={[student.id, student.name, student.year, student.department].join('|')}
         actions={
           <>
             <HeroChip icon="refresh" label="تحديث" onClick={onRefresh} disabled={refreshing} spin={refreshing} />
@@ -90,12 +90,11 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
           </>
         }
       >
-        <HeroText
-          badge={`${student.faculty} · ${student.department}`}
-          title={student.name}
-          sub={student.year}
-          meta={<span>الرقم الجامعي <bdi dir="ltr">{student.id}</bdi></span>}
-        />
+        <span className="badge">{student.faculty}</span>
+        <h1 data-bar="1">علاماتي</h1>
+        <strong className="bname" data-bar="2">{student.name}</strong>
+        <p>{student.year}</p>
+        <span className="bsub" data-bar="3">{student.department} - <bdi dir="ltr">{student.id}</bdi></span>
       </Hero>
 
       <div className="result">

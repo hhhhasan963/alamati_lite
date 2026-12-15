@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import Splash from './components/Splash.jsx';
 import Stepper from './components/Stepper.jsx';
 import { SideNav, TabBar } from './components/Nav.jsx';
+import Home from './pages/Home.jsx';
 import Faculty from './pages/Faculty.jsx';
 import Department from './pages/Department.jsx';
 import StudentId from './pages/StudentId.jsx';
@@ -48,7 +49,7 @@ export default function App() {
   const saved = init.saved;
 
   const [booting, setBooting] = useState(true);
-  const [tab, setTab] = useState('home'); // home | profile | settings
+  const [tab, setTab] = useState('home'); // home | grades | profile | settings
   const [step, setStep] = useState(saved ? (init.data ? 'result' : 'searching') : 'faculty'); // faculty → department → id → searching → result
   const [faculty, setFaculty] = useState(saved?.faculty ?? null);
   const [department, setDepartment] = useState(saved?.department ?? '');
@@ -63,6 +64,17 @@ export default function App() {
   const [licenseSheet, setLicenseSheet] = useState(null); // { reason }
 
   const student = data?.student ?? null;
+  // صفحتا «علاماتي» والملف الشخصي للطالب المسجَّل فقط
+  const needsStudent = (t) => t === 'grades' || t === 'profile';
+  const go = (t) => {
+    if (needsStudent(t) && !student) {
+      setTab('home');
+      showToast('سجّل أولاً لتفتح هذه الصفحة');
+    } else setTab(t);
+  };
+  useEffect(() => {
+    if (!student && needsStudent(tab)) setTab('home');
+  }, [student, tab]);
   // أول تشغيل: 3 ثوانٍ ثم شرح قصير؛ بعده ثانية واحدة فقط
   const [firstLaunch] = useState(isFirstLaunch);
   const [intro, setIntro] = useState(needsOnboarding); // يظهر بعد شاشة البداية
@@ -136,6 +148,7 @@ export default function App() {
         setData(d);
         saveCache({ studentId, student: r, fetchedAt: d.fetchedAt });
         setStep('result');
+        setTab('grades');
       } else if (verdict === 'new') {
         setPending({ ...d, key }); // نافذة تأكيد الربط
       } else {
@@ -157,6 +170,7 @@ export default function App() {
     setData({ student: p.student, fetchedAt: p.fetchedAt });
     setPending(null);
     setStep('result');
+    setTab('grades');
   };
   const cancelClaim = () => {
     setPending(null);
@@ -220,7 +234,7 @@ export default function App() {
 
   // ---- زر رجوع أندرويد: يتجاهل أثناء شاشة البداية، يغلق النوافذ أولاً، ثم يعود للعلامات، ثم يرجع خطوة
   const state = useRef({});
-  state.current = { booting, step, tab, back, setTab };
+  state.current = { booting, step, tab, back, setTab, student };
   useAndroidBack(
     () => {
       const s = state.current;
@@ -230,7 +244,7 @@ export default function App() {
         s.setTab('home');
         return true;
       }
-      if (s.step === 'faculty') return false;
+      if (s.step === 'faculty' || (s.step === 'result' && s.student)) return false;
       s.back();
       return true;
     },
@@ -246,8 +260,8 @@ export default function App() {
         <aside className="brand">
           <img src={logo} alt="" draggable="false" />
           <h1>علاماتي لايت</h1>
-          <SideNav tab={tab} onTab={setTab} />
-          {tab === 'home' && <Stepper step={step} faculty={faculty} department={department} studentId={studentId} />}
+          <SideNav tab={tab} onTab={go} />
+          {(tab === 'home' || tab === 'grades') && <Stepper step={step} faculty={faculty} department={department} studentId={studentId} />}
           <small className="brand-ver">الإصدار <bdi dir="ltr">{APP_VERSION}</bdi></small>
         </aside>
 
@@ -292,16 +306,7 @@ export default function App() {
             {step === 'searching' && <Searching onBack={back} active={homeOn} faculty={faculty} department={department} />}
             {step === 'result' &&
               (student ? (
-                <Result
-                  student={student}
-                  fetchedAt={data.fetchedAt}
-                  refreshing={refreshing}
-                  online={online}
-                  active={tab === 'home' && !booting}
-                  onRefresh={() => refresh()}
-                  onNewSearch={restart}
-                  onToast={showToast}
-                />
+                <Home student={student} active={homeOn && !booting} onOpenGrades={() => go('grades')} />
               ) : (
                 <NotFound
                   active={homeOn}
@@ -316,13 +321,29 @@ export default function App() {
               ))}
           </div>
 
+          <div className="pane" hidden={tab !== 'grades'}>
+            {step === 'result' && student && (
+              <Result
+                key={student.id}
+                student={student}
+                fetchedAt={data.fetchedAt}
+                refreshing={refreshing}
+                online={online}
+                active={tab === 'grades' && !booting}
+                onRefresh={() => refresh()}
+                onNewSearch={restart}
+                onToast={showToast}
+              />
+            )}
+          </div>
+
           <div className="pane" hidden={tab !== 'profile'}>
             <Profile
               active={tab === 'profile'}
               selection={selection}
               student={student}
               fetchedAt={data?.fetchedAt}
-              onOpenGrades={() => setTab('home')}
+              onOpenGrades={() => go('grades')}
               onSignOut={() => {
                 restart();
                 showToast('تم تغيير الطالب');
@@ -350,7 +371,7 @@ export default function App() {
 
       <ClaimSheet open={!!pending} student={pending?.student} limit={lock.plan.limit} count={lock.lock.students.length} onConfirm={confirmClaim} onCancel={cancelClaim} />
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} onClose={() => setLicenseSheet(null)} onToast={showToast} />
-      <TabBar tab={tab} onTab={setTab} />
+      <TabBar tab={tab} onTab={go} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
       {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 3000 : 1000} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}

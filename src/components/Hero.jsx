@@ -30,9 +30,7 @@ export function HeroChip({ icon, label, onClick, disabled, spin }) {
 }
 
 const BAR = 52; // ارتفاع الشريط المصغّر
-const FLOAT = 12; // مقدار طفو البطاقة عن الحواف وهي كبيرة
-const BAR_LOGO = 48; // حجم الشعار في الشريط (أكبر قليلاً)
-const LOGO_INSET = 4; // بُعد الشعار عن حافة الشاشة اليمنى في الشريط (أقرب للحافة)
+const BAR_LOGO = 34; // حجم الشعار في الشريط
 
 // موضع عنصر داخل البطاقة (نسبةً لها) بسلسلة offsetParent
 const rel = (el, top) => {
@@ -47,13 +45,16 @@ const rel = (el, top) => {
 };
 
 // props: onBack (يُظهر زر الرجوع) · actions (أزرار الشريط، وإلا زر السمة) · showLogo (الشعار يتحرّك إلى الشريط)
-//        variant="home" (هيرو الرئيسية: أكبر، والشعار فوق العبارة في منتصف الأعلى)
 //        sig (يتغيّر عند تغيّر المحتوى فيُعاد القياس) · active (false إذا كانت الصفحة مخفية في تبويب)
-export default function Hero({ title, onBack, actions, showLogo = false, variant, sig = '', active = true, children }) {
+export default function Hero({ title, onBack, actions, showLogo = false, sig = '', active = true, bar, children }) {
   const { settings, update } = useSettings();
   const dark = resolveTheme(settings.theme) === 'dark';
 
   const ref = useRef(null);
+  const lines = !!bar;
+  const tall = bar > 1;
+  const MV = useRef([]);
+  const BH = useRef(BAR);
   const htText = useRef(null);
   const HH = useRef(0); // الارتفاع الكامل
   const HM = useRef({ t: 0, l: 0, r: 0 }); // هوامش البطاقة الأصلية من CSS
@@ -65,7 +66,7 @@ export default function Hero({ title, onBack, actions, showLogo = false, variant
 
   // q = مقدار «الطفو»: 12px عند الأعلى ثم 0 عند التصاقها بالحافة. top يضيف شريط الحالة (--sat)
   const geo = (h, p) => {
-    const q = FLOAT * (1 - p);
+    const q = 12 * (1 - p);
     h.style.top = `calc(var(--sat, 0px) + ${q}px)`;
     h.style.marginTop = HM.current.t + q + 'px';
     h.style.marginLeft = HM.current.l + q + 'px';
@@ -77,8 +78,8 @@ export default function Hero({ title, onBack, actions, showLogo = false, variant
     const h = ref.current;
     if (!h || HH.current < 80 || !h.offsetParent) return;
     const y = Math.max(0, window.scrollY);
-    const cur = Math.max(BAR, HH.current - y);
-    const p = Math.min(1, y / (HH.current - BAR));
+    const cur = Math.max(BH.current, HH.current - y);
+    const p = Math.min(1, y / (HH.current - BH.current));
     const mt = geo(h, p);
     const W = h.clientWidth;
     h.style.height = cur + 'px';
@@ -88,21 +89,25 @@ export default function Hero({ title, onBack, actions, showLogo = false, variant
     h.style.borderRadius = `${tr}px ${tr}px ${br}px ${br}px`;
     h.style.boxShadow = p > 0.02 ? `0 8px 18px -10px rgba(0,0,0,${0.55 * p})` : 'none';
     h.style.setProperty('--ln', 1 - p);
-    const f = Math.max(0, 1 - p * 2.2);
-    h.querySelectorAll('.hbody .badge,.hbody p,.hbody .meta,.hbody .logo').forEach((x) => {
+    const f = Math.max(0, 1 - p * (lines ? 6 : 2.2));
+    h.querySelectorAll('.hbody .badge,.hbody p,.hbody .meta,.hbody .logo,.hbody .lead').forEach((x) => {
       x.style.opacity = f;
       x.style.pointerEvents = f < 0.3 ? 'none' : '';
     });
+    MV.current.forEach((m) => {
+      m.el.style.transform = `translateY(${m.dy * p}px) scale(${1 + (m.s - 1) * p})`;
+      m.el.style.setProperty('--chip', 1 - p);
+    });
+    if (tall) h.classList.toggle('min', p > 0.6);
     // الشعار يتحرّك ويصغر من مكانه الكبير إلى خانته في الشريط
     const hl = h.querySelector('.hl');
     const L0 = HL.current;
     if (hl && L0) {
-      // الشعار يصل إلى الشريط قبل العنوان (عند نصف مسافة التمرير) كي لا يعبر فوق النص أثناء الحركة
-      const pl = Math.min(1, p * 2);
-      const s = L0.s + (BAR_LOGO - L0.s) * pl;
+      const k = 1 - (1 - p) ** 3;
+      const s = L0.s + (BAR_LOGO - L0.s) * k;
       hl.style.width = hl.style.height = s + 'px';
-      hl.style.left = L0.x + (L0.tx - L0.x) * pl + 'px';
-      hl.style.top = L0.y + (L0.ty - L0.y) * pl + 'px';
+      hl.style.left = L0.x + (W - BAR_LOGO - 6 - L0.x) * k + 'px';
+      hl.style.top = L0.y + (L0.ty - L0.y) * k + 'px';
       hl.style.opacity = 1;
     }
     const ht = h.querySelector('.ht');
@@ -110,7 +115,7 @@ export default function Hero({ title, onBack, actions, showLogo = false, variant
     if (ht && S0) {
       // العنوان ينزلق من مكانه إلى منتصف الشريط ويصغر خطه إلى 17px
       const w = S0.w + 8 + (W - 2 * RES.current - S0.w - 8) * p; // 8px سماح كي لا يلتف السطر بفرق كسور البكسل
-      const hh = S0.h + (BAR - S0.h) * p;
+      const hh = S0.h + (BH.current - S0.h) * p;
       const cx = W / 2 + S0.cx * (1 - p);
       const tp = S0.t * (1 - p);
       ht.style.opacity = 1;
@@ -130,7 +135,21 @@ export default function Hero({ title, onBack, actions, showLogo = false, variant
     h.style.cssText = '';
     KF.current = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
     const cs = getComputedStyle(h);
+    BH.current = tall ? Math.round(40 + 52 * KF.current) : BAR;
+    h.style.setProperty('--barh', BH.current + 'px');
+    h.parentElement?.style.setProperty('--barh', BH.current + 'px');
     HM.current = { t: parseFloat(cs.marginTop) || 0, l: parseFloat(cs.marginLeft) || 0, r: parseFloat(cs.marginRight) || 0 };
+    MV.current = [...h.querySelectorAll('[data-bar]')].map((el) => {
+      el.style.transform = '';
+      const o = rel(el, h);
+      const k = BH.current / (tall ? 92 : BAR);
+      const n = Number(el.dataset.bar);
+      const center = tall ? [21, 47, 72][n - 1] * k : BH.current / 2;
+      const size = (tall ? [15, 16, 12][n - 1] : 18) * KF.current;
+      const avail = h.clientWidth + 2 * (12) - 112;
+      const s = Math.min(size / parseFloat(getComputedStyle(el).fontSize), avail / el.offsetWidth);
+      return { el, s, dy: center - (o.y + el.offsetHeight / 2) };
+    });
     const t = h.querySelector('.hbody h1');
     if (t) t.style.visibility = 'visible';
     geo(h, 0);
@@ -139,7 +158,7 @@ export default function Hero({ title, onBack, actions, showLogo = false, variant
     HH.current = h.offsetHeight;
     FT.current = HM.current.t + 12 + HH.current + 16;
     // مسافة التصغير (الارتفاع الكامل - الشريط): نضمن أن الصفحة تتمرّر بهذا القدر على الأقل ليصغّر الهيدر حتى في الصفحات القصيرة
-    h.parentElement?.style.setProperty('--hc', Math.max(0, HH.current - BAR) + 'px');
+    h.parentElement?.style.setProperty('--hc', Math.max(0, HH.current - BH.current) + 'px');
     const hs = h.querySelector('.hs');
     const hx = h.querySelector('.hx');
     RES.current = Math.max(hs ? hs.offsetWidth : 0, hx ? hx.offsetWidth : 0, 36) + 20;
@@ -164,11 +183,7 @@ export default function Hero({ title, onBack, actions, showLogo = false, variant
     const hl = h.querySelector('.hl');
     if (hl && lgEl && lgEl.offsetWidth > 8) {
       const o = rel(lgEl, h);
-      const W1 = h.clientWidth;
-      // الخانة الهدف: بداية الشريط (يمين في RTL) وقريباً من الحافة
-      // عند التصغير يتّسع الشريط 12px من كل جانب (زوال الطفو)، فنحسب الهدف على عرضه النهائي
-      const tx = W1 + 2 * FLOAT - LOGO_INSET - BAR_LOGO;
-      HL.current = { x: o.x, y: o.y, s: lgEl.offsetWidth, tx, ty: (BAR - BAR_LOGO) / 2 };
+      HL.current = { x: o.x, y: o.y, s: lgEl.offsetWidth, ty: (BH.current - BAR_LOGO) / 2 };
       lgEl.style.visibility = 'hidden'; // الشعار الكبير يحلّ محلّه .hl المتحرّك
       hl.style.display = 'block';
     } else if (hl) {
@@ -198,6 +213,10 @@ export default function Hero({ title, onBack, actions, showLogo = false, variant
   }, []);
 
   useEffect(() => {
+    upd();
+  });
+
+  useEffect(() => {
     window.addEventListener('scroll', upd, { passive: true });
     window.addEventListener('resize', measure);
     return () => {
@@ -207,7 +226,7 @@ export default function Hero({ title, onBack, actions, showLogo = false, variant
   }, [upd, measure]);
 
   return (
-    <header ref={ref} className={'hero2' + (variant === 'home' ? ' home' : '')}>
+    <header ref={ref} className={'hero2' + (tall ? ' tall' : '')}>
       <div className="hbar">
         <span className="hs">
           {onBack && (
@@ -216,9 +235,11 @@ export default function Hero({ title, onBack, actions, showLogo = false, variant
             </button>
           )}
         </span>
-        <span className="ht" role="heading" aria-level="1">
-          <span ref={htText} />
-        </span>
+        {!lines && (
+          <span className="ht" role="heading" aria-level="1">
+            <span ref={htText} />
+          </span>
+        )}
         <span className="hx">
           {actions || (
             <HeroChip icon={dark ? 'sun' : 'moon'} label={dark ? 'الوضع الفاتح' : 'الوضع الداكن'} onClick={() => update({ theme: dark ? 'light' : 'dark' })} />

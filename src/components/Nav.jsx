@@ -1,7 +1,8 @@
 import Icon from './Icon.jsx';
 
 export const TABS = [
-  { id: 'home', label: 'العلامات', icon: 'chart' },
+  { id: 'home', label: 'الرئيسية', icon: 'home' },
+  { id: 'grades', label: 'علاماتي', icon: 'chart' },
   { id: 'profile', label: 'الملف الشخصي', icon: 'user' },
   { id: 'settings', label: 'الإعدادات', icon: 'gear' },
 ];

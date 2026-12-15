@@ -18,6 +18,7 @@
         <item name="android:windowBackground">@color/splash_bg</item>
     </style>
 
+    <!-- شاشة البداية الأصلية (أندرويد 11 وأقل: الشعار الكامل · 12 وأعلى: خلفية + أيقونة التطبيق) -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
         <item name="windowSplashScreenBackground">@color/splash_bg</item>
