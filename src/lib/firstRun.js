@@ -19,7 +19,7 @@ const set = (k) => {
 function hasHistory() {
   if (get('alamati-lite.selection.v1')) return true;
   try {
-    return (JSON.parse(get('alamati-lite.lock.v1') || 'null')?.students?.length ?? 0) > 0;
+    return (JSON.parse(get('alamati-lite.lock.v3') || 'null')?.students?.length ?? 0) > 0;
   } catch {
     return false;
   }

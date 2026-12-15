@@ -1,7 +1,54 @@
-// الكليات وأقسامها. لإضافة كلية أو قسم عدّل هذا الملف فقط.
-export const FACULTIES = [
-  { id: 'arts', name: 'الآداب', departments: ['عربي', 'إنكليزي', 'فرنسي', 'تاريخ', 'جغرافية', 'فلسفة'] },
-  { id: 'electrical', name: 'الهندسة الكهربائية', departments: ['إلكترون', 'نظم', 'قدرة', 'إدارة'] },
-  { id: 'civil', name: 'الهندسة المدنية', departments: ['عام', 'مائية', 'طوبوغرافيا'] },
-  { id: 'science', name: 'العلوم', departments: ['رياضيات', 'فيزياء', 'كيمياء', 'إحصاء رياضي', 'علم الحياة'] },
-];
+// الكليات وأقسامها تُقرأ من قاعدة البيانات (طلب واحد)، وتُحفظ نسخة منها على الجهاز
+import { useSyncExternalStore } from 'react';
+import { rpc } from '../lib/rpc.js';
+
+const KEY = 'alamati-lite.catalog.v1';
+
+export const FACULTIES = [];
+
+const toFaculty = (f) => ({
+  id: f.code === 'adab' ? 'arts' : f.code,
+  name: f.name.replace(/^كلية\s+/, ''),
+  departments: f.departments.map((d) => d.name),
+  deptIds: Object.fromEntries(f.departments.map((d) => [d.name, d.id])),
+});
+
+let state = { list: [], status: 'loading' };
+const listeners = new Set();
+let pending = null;
+
+function set(list, status) {
+  FACULTIES.splice(0, FACULTIES.length, ...list);
+  state = { list, status };
+  listeners.forEach((l) => l());
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (saved?.length) set(saved.map(toFaculty), 'ready');
+} catch {}
+
+export function loadCatalog() {
+  pending ??= (async () => {
+    if (!state.list.length) set([], 'loading');
+    try {
+      const rows = await rpc('get_catalog');
+      try {
+        localStorage.setItem(KEY, JSON.stringify(rows));
+      } catch {}
+      set(rows.map(toFaculty), 'ready');
+    } catch {
+      if (!state.list.length) set([], 'error');
+    } finally {
+      pending = null;
+    }
+  })();
+  return pending;
+}
+
+const subscribe = (l) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+export const useCatalog = () => useSyncExternalStore(subscribe, () => state);

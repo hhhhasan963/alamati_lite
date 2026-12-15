@@ -16,7 +16,7 @@ import Onboarding from './components/Onboarding.jsx';
 import ClaimSheet from './components/ClaimSheet.jsx';
 import LicenseSheet from './components/LicenseSheet.jsx';
 import logo from './assets/logo.png';
-import { FACULTIES } from './data/faculties.js';
+import { FACULTIES, loadCatalog } from './data/faculties.js';
 import { APP_VERSION } from './version.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
 import { useOnline } from './hooks/useOnline.js';
@@ -31,7 +31,6 @@ import { isFirstLaunch, markLaunched, markOnboarded, needsOnboarding } from './l
 import { decide, studentKey } from './lib/lock.js';
 
 const SEARCH_MS = 3000; // مدة «جاري البحث» عند أول بحث
-const REFRESH_MS = 1200; // مدة محاكاة التحديث
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -64,6 +63,10 @@ export default function App() {
   const [licenseSheet, setLicenseSheet] = useState(null); // { reason }
 
   const student = data?.student ?? null;
+  // الكليات والأقسام: طلب واحد عند الإقلاع، ويُعاد عند عودة الاتصال
+  useEffect(() => {
+    loadCatalog();
+  }, [online]);
   // صفحتا «علاماتي» والملف الشخصي للطالب المسجَّل فقط
   const needsStudent = (t) => t === 'grades' || t === 'profile';
   const go = (t) => {
@@ -121,7 +124,7 @@ export default function App() {
     if (step !== 'searching') return undefined;
     let dead = false;
     (async () => {
-      const [r] = await Promise.all([fetchStudent(studentId, faculty.name, department).catch((e) => e), sleep(SEARCH_MS)]);
+      const [r] = await Promise.all([fetchStudent(studentId, faculty.name, department, faculty.deptIds[department]).catch((e) => e), sleep(SEARCH_MS)]);
       if (dead) return;
       if (r instanceof Error) {
         setData({ error: r instanceof OfflineError ? 'offline' : 'error' });
@@ -135,7 +138,7 @@ export default function App() {
       }
       const ls = await lockRef.current.whenReady();
       if (dead) return;
-      const key = studentKey(faculty.id, studentId);
+      const key = studentKey(`${faculty.id}:${faculty.deptIds[department]}`, studentId);
       const verdict = decide(ls.lock, key, ls.plan.limit);
       const d = { student: r, fetchedAt: Date.now() };
       if (verdict === 'allowed') {
@@ -177,7 +180,7 @@ export default function App() {
     if (!lock.ready || lockChecked.current) return;
     lockChecked.current = true;
     if (!saved) return;
-    const key = studentKey(saved.faculty.id, saved.studentId);
+    const key = studentKey(`${saved.faculty.id}:${saved.faculty.deptIds[saved.department]}`, saved.studentId);
     const v = decide(lock.lock, key, lock.plan.limit);
     if (v === 'new') lock.claim({ k: key, id: saved.studentId, f: saved.faculty.id });
     else if (v === 'blocked') {
@@ -197,7 +200,7 @@ export default function App() {
       busy.current = true;
       setRefreshing(true);
       try {
-        const r = await fetchStudent(s.studentId, s.faculty.name, s.department, { delay: REFRESH_MS });
+        const r = await fetchStudent(s.studentId, s.faculty.name, s.department, s.faculty.deptIds[s.department]);
         const d = { student: r, fetchedAt: Date.now() };
         setData(d);
         if (r) saveCache({ studentId: s.studentId, student: r, fetchedAt: d.fetchedAt });
@@ -286,7 +289,7 @@ export default function App() {
                 onBack={goHome}
                 onSubmit={(id) => {
                   setStudentId(id);
-                  saveSelection({ facultyId: faculty.id, department, studentId: id });
+                  saveSelection({ facultyId: faculty.id, departmentId: faculty.deptIds[department], studentId: id });
                   setRegistered(true);
                   setData(null);
                   setStep('searching');
@@ -347,6 +350,11 @@ export default function App() {
 
           <div className="pane" hidden={tab !== 'settings'}>
             <Settings
+              onDeleteAccount={async () => {
+                await lock.reset();
+                restart();
+                showToast('تم حذف الحساب');
+              }}
               onBack={goHome}
               active={tab === 'settings'}
               onOpenLicense={() => setLicenseSheet({ reason: 'settings' })}

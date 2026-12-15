@@ -6,27 +6,35 @@ export const PASS_MARKS = { 'الآداب': 50 };
 export const passMarkFor = (faculty) => PASS_MARKS[faculty] ?? DEFAULT_PASS;
 
 // tone تُستعمل لتلوين الشارات والحلقات في CSS (.t-ex .t-vg .t-gd .t-ok .t-fail)
-export function gradeOf(total, pass = DEFAULT_PASS) {
-  if (total >= 90) return { label: 'ممتاز', tone: 'ex' };
-  if (total >= 80) return { label: 'جيد جداً', tone: 'vg' };
-  if (total >= 70) return { label: 'جيد', tone: 'gd' };
-  if (total >= pass) return { label: 'مقبول', tone: 'ok' };
+export function gradeOf(score, pass = DEFAULT_PASS) {
+  if (score == null) return { label: '—', tone: 'na' };
+  if (score >= 90) return { label: 'ممتاز', tone: 'ex' };
+  if (score >= 80) return { label: 'جيد جداً', tone: 'vg' };
+  if (score >= 70) return { label: 'جيد', tone: 'gd' };
+  if (score >= pass) return { label: 'مقبول', tone: 'ok' };
   return { label: 'راسب', tone: 'fail' };
 }
 
-// المعدل موزون بعدد الساعات. يرجع null إذا لا مواد.
+// معدل بسيط للمواد التي لها علامة رقمية. يرجع null إذا لا علامات.
 export function stats(courses, pass = DEFAULT_PASS) {
-  const credits = courses.reduce((s, c) => s + c.credits, 0);
-  if (!credits) return { avg: null, credits: 0, passedCredits: 0, passed: 0, failed: 0 };
-  const avg = courses.reduce((s, c) => s + c.total * c.credits, 0) / credits;
-  const ok = courses.filter((c) => c.total >= pass);
+  const scored = courses.filter((c) => c.score != null);
+  const passed = scored.filter((c) => c.score >= pass).length;
   return {
-    avg,
-    credits,
-    passedCredits: ok.reduce((s, c) => s + c.credits, 0),
-    passed: ok.length,
-    failed: courses.length - ok.length,
+    avg: scored.length ? scored.reduce((s, c) => s + c.score, 0) / scored.length : null,
+    count: courses.length,
+    passed,
+    failed: scored.length - passed,
   };
+}
+
+// أفضل محاولة لكل مادة عبر كل الدورات
+export function bestAttempts(semesters) {
+  const best = new Map();
+  for (const c of semesters.flatMap((s) => s.courses)) {
+    const old = best.get(c.id);
+    if (!old || (c.score ?? -1) > (old.score ?? -1)) best.set(c.id, c);
+  }
+  return [...best.values()];
 }
 
 export const fmt = (n) => (Math.round(n * 10) / 10).toFixed(1);

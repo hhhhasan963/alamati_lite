@@ -1,5 +1,5 @@
 // نسخة محفوظة من آخر نتيجة لعرضها بدون إنترنت
-const KEY = 'alamati-lite.cache.v1';
+const KEY = 'alamati-lite.cache.v3';
 
 export function saveCache({ studentId, student, fetchedAt }) {
   try {

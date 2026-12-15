@@ -3,7 +3,6 @@ import Hero, { HeroText } from '../components/Hero.jsx';
 import { Segmented, Switch } from '../components/Controls.jsx';
 import { ConfirmSheet } from '../components/Sheet.jsx';
 import { useSettings } from '../lib/SettingsContext.jsx';
-import { IS_DEMO } from '../data/students.js';
 import { stamp } from '../lib/time.js';
 import { APP_VERSION } from '../version.js';
 import Icon from '../components/Icon.jsx';
@@ -14,11 +13,12 @@ import { dayToDate, groupCode } from '../lib/license.js';
 
 const dstr = (d) => dayToDate(d).toISOString().slice(0, 10).replace(/-/g, '/');
 
-export default function Settings({ fetchedAt, hasSaved, onClearData, onOpenLicense, onShowIntro, onToast, onBack, active }) {
+export default function Settings({ fetchedAt, hasSaved, onClearData, onDeleteAccount, onOpenLicense, onShowIntro, onToast, onBack, active }) {
   const { settings, update } = useSettings();
   const lock = useLock();
   const { plan } = lock;
   const [confirm, setConfirm] = useState(false);
+  const [del, setDel] = useState(false);
 
   return (
     <main className="screen">
@@ -47,6 +47,23 @@ export default function Settings({ fetchedAt, hasSaved, onClearData, onOpenLicen
           />
         </div>
       </section>
+
+      <section className="group">
+        <h3>للتجربة</h3>
+        <button type="button" className="ghost danger" onClick={() => setDel(true)}>حذف الحساب</button>
+      </section>
+
+      <ConfirmSheet
+        open={del}
+        title="حذف الحساب؟"
+        message="سيُحذف الطالب المسجَّل والنسخة المحفوظة ويُفك ارتباط هذا الجهاز، فتستطيع التسجيل من جديد."
+        confirmLabel="نعم، احذف"
+        onClose={() => setDel(false)}
+        onConfirm={() => {
+          setDel(false);
+          onDeleteAccount();
+        }}
+      />
 
       <section className="group">
         <h3>البيانات</h3>
@@ -147,14 +164,6 @@ export default function Settings({ fetchedAt, hasSaved, onClearData, onOpenLicen
             <small>50 في كلية الآداب · 60 في بقية الكليات</small>
           </div>
         </div>
-        {IS_DEMO && (
-          <div className="row">
-            <div>
-              <b>بيانات تجريبية</b>
-              <small>العلامات المعروضة للتجربة فقط وليست علامات حقيقية</small>
-            </div>
-          </div>
-        )}
       </section>
 
       <ConfirmSheet

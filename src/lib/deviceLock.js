@@ -5,9 +5,9 @@ import { makeDeviceCode } from './license.js';
 import { emptyLock, sanitizeLock } from './lock.js';
 
 const Native = registerPlugin('DeviceLock');
-const LS_LOCK = 'alamati-lite.lock.v1';
+const LS_LOCK = 'alamati-lite.lock.v3';
 const LS_WEBDEV = 'alamati-lite.webdevice.v1';
-export const BS_KEY = 'alamati.lock';
+export const BS_KEY = 'alamati.lock.v3';
 
 // ----- معرّف الجهاز الخام → رمز الجهاز (16 حرفاً) -----
 export async function loadDeviceCode() {

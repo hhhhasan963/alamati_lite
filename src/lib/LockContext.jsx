@@ -58,6 +58,8 @@ export function LockProvider({ children }) {
       decide: (key) => decide(ref.current.lock, key, ref.current.plan.limit),
       // ربط طالب بالجهاز (بعد تأكيد المستخدم)
       claim: (meta) => commit(addStudent(ref.current.lock, meta)),
+      // للتجربة (حذف الحساب): يفك ارتباط الطلاب ويُبقي الاشتراك
+      reset: () => commit({ ...ref.current.lock, students: [] }),
       // تفعيل رمز ترخيص. يرجع { ok } أو { ok:false, reason }
       activate: async (token) => {
         const s = ref.current;

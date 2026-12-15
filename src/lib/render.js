@@ -1,6 +1,5 @@
 // رسم صورة النتيجة على Canvas (للمشاركة كصورة أو PDF). دائماً بألوان فاتحة ليسهل طباعتها.
-import { fmt, gradeOf, passMarkFor, stats } from './grades.js';
-import { IS_DEMO } from '../data/students.js';
+import { bestAttempts, fmt, gradeOf, passMarkFor, stats } from './grades.js';
 import { APP_VERSION } from '../version.js';
 import logoUrl from '../assets/logo.png';
 
@@ -9,7 +8,7 @@ const M = 40;
 const FONT = 'Cairo, "Segoe UI", Tahoma, sans-serif';
 const C = {
   bg: '#F4F9FF', card: '#FFFFFF', line: '#DBE9F8', ink: '#17407F', muted: '#6B7A90', failTint: '#FFF6F6',
-  tone: { ex: ['#0E9F6E', '#DCF5EA'], vg: ['#0AA0E0', '#DFF2FC'], gd: ['#3B6FD4', '#E3EBFA'], ok: ['#D9890B', '#FDF0D8'], fail: ['#DC3C3C', '#FDE3E3'] },
+  tone: { ex: ['#0E9F6E', '#DCF5EA'], vg: ['#0AA0E0', '#DFF2FC'], gd: ['#3B6FD4', '#E3EBFA'], ok: ['#D9890B', '#FDF0D8'], fail: ['#DC3C3C', '#FDE3E3'], na: ['#64748B', '#E8EDF5'] },
 };
 
 function rr(ctx, x, y, w, h, r) {
@@ -57,7 +56,7 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
   const logo = await loadImage(logoUrl).catch(() => null);
 
   const pass = passMarkFor(student.faculty);
-  const all = student.semesters.flatMap((s) => s.courses);
+  const all = bestAttempts(student.semesters);
   const total = stats(all, pass);
   const g = gradeOf(total.avg, pass);
 
@@ -108,12 +107,12 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
   ctx.strokeStyle = tc;
   ctx.beginPath();
   // يبدأ من الأعلى مع عقارب الساعة (مثل الحلقة على الشاشة)
-  ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.max(0, Math.min(100, total.avg))) / 100, false);
+  ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.max(0, Math.min(100, total.avg ?? 0))) / 100, false);
   ctx.stroke();
-  text(ctx, fmt(total.avg), cx, cy + 6, { size: 46, weight: 800, color: tc, align: 'center' });
+  text(ctx, (total.avg == null ? '—' : fmt(total.avg)), cx, cy + 6, { size: 46, weight: 800, color: tc, align: 'center' });
   text(ctx, 'المعدل العام', cx, cy + 36, { size: 18, weight: 500, color: C.muted, align: 'center' });
   const kx = cx - R - 40;
-  const rows = [['التقدير العام', g.label], ['ساعات منجزة', `${total.passedCredits}/${total.credits}`], ['مواد ناجحة', `${total.passed}/${all.length}`]];
+  const rows = [['التقدير العام', g.label], ['مواد غير منجزة', `${total.count - total.passed}`], ['مواد ناجحة', `${total.passed}/${total.count}`]];
   rows.forEach(([k, v], i) => {
     const ry = y + 62 + i * 52;
     text(ctx, k, kx, ry, { size: 26, weight: 500, color: C.muted });
@@ -127,7 +126,7 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
     const sg = gradeOf(ss.avg, pass);
     y += 14;
     text(ctx, sem.name.replace(/(\d{4}-\d{4})/, '\u2066$1\u2069'), W - M - 6, y + 40, { size: 34, weight: 800, color: C.ink });
-    const pill = `معدل الفصل ${fmt(ss.avg)}`;
+    const pill = `معدل الفصل ${(ss.avg == null ? '—' : fmt(ss.avg))}`;
     ctx.font = `800 26px ${FONT}`;
     const pw = ctx.measureText(pill).width + 40;
     ctx.fillStyle = C.tone[sg.tone][1];
@@ -137,7 +136,7 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
     y += TITLE_H - 14;
 
     for (const c of sem.courses) {
-      const cg = gradeOf(c.total, pass);
+      const cg = gradeOf(c.score, pass);
       const [col, bg] = C.tone[cg.tone];
       const failed = cg.tone === 'fail';
       ctx.fillStyle = failed ? C.failTint : C.card;
@@ -150,21 +149,23 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
       rr(ctx, W - M - 10, y + 16, 10, ROW_H - 32, 5);
       ctx.fill();
       text(ctx, c.name, W - M - 34, y + 46, { size: 32, weight: 800, color: C.ink, maxW: 600 });
-      text(ctx, `${c.credits} ساعات · أعمال الفصل ${c.coursework}/40 · الامتحان ${c.exam}/60`, W - M - 34, y + 84, { size: 24, weight: 500, color: C.muted, maxW: 640 });
-      text(ctx, String(c.total), M + 34, y + 70, { size: 56, weight: 800, color: col, align: 'left' });
-      ctx.font = `700 24px ${FONT}`;
-      const bw = ctx.measureText(cg.label).width + 34;
-      ctx.fillStyle = bg;
-      rr(ctx, M + 150, y + 36, bw, 40, 20);
-      ctx.fill();
-      text(ctx, cg.label, M + 150 + bw / 2, y + 65, { size: 24, weight: 700, color: col, align: 'center' });
+      text(ctx, [c.theory && `النظري ${c.theory}`, c.practical && `العملي ${c.practical}`].filter(Boolean).join(' · '), W - M - 34, y + 84, { size: 24, weight: 500, color: C.muted, maxW: 640 });
+      text(ctx, c.total, M + 34, y + 70, { size: 56, weight: 800, color: col, align: 'left' });
+      if (c.score != null) {
+        ctx.font = `700 24px ${FONT}`;
+        const bw = ctx.measureText(cg.label).width + 34;
+        ctx.fillStyle = bg;
+        rr(ctx, M + 150, y + 36, bw, 40, 20);
+        ctx.fill();
+        text(ctx, cg.label, M + 150 + bw / 2, y + 65, { size: 24, weight: 700, color: col, align: 'center' });
+      }
       // شريط التقدم (يمتلئ من اليمين)
       const bx = M + 34, bwid = W - 2 * M - 68 - 20;
       ctx.fillStyle = bg;
       rr(ctx, bx, y + ROW_H - 22, bwid, 8, 4);
       ctx.fill();
       ctx.fillStyle = col;
-      const fw = (bwid * Math.max(0, Math.min(100, c.total))) / 100;
+      const fw = (bwid * Math.max(0, Math.min(100, c.score ?? 0))) / 100;
       rr(ctx, bx + bwid - fw, y + ROW_H - 22, fw, 8, 4);
       ctx.fill();
       y += ROW_H + ROW_GAP;
@@ -175,7 +176,6 @@ export async function renderResultCanvas({ student, semesters, fetchedAt }) {
   const when = new Date(fetchedAt || Date.now());
   const d = `${when.getFullYear()}/${String(when.getMonth() + 1).padStart(2, '0')}/${String(when.getDate()).padStart(2, '0')}`;
   text(ctx, `علاماتي لايت ${APP_VERSION} · آخر تحديث ${d}`, W / 2, H - 52, { size: 24, weight: 500, color: C.muted, align: 'center' });
-  if (IS_DEMO) text(ctx, 'بيانات تجريبية للعرض فقط', W / 2, H - 20, { size: 22, weight: 500, color: '#9AA8BD', align: 'center' });
   return cv;
 }
 

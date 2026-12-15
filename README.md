@@ -39,16 +39,27 @@ src/
   pages/              Faculty · Department · StudentId · Searching · Result · NotFound · Profile · Settings
   components/         Hero (الهيدر العائم) · Splash · Stepper · Nav (شريط سفلي/جانبي) · Sheet · ShareSheet · Controls · Icon ...
   hooks/              useAndroidBack · usePullToRefresh · useOnline · useToast · useNow
-  lib/api.js          الوصول للعلامات (تجريبي الآن) · SIMULATE_NETWORK
+- جلب البيانات في `src/lib/api.js`، ودالة السيرفر `public.get_student_marks` في Supabase.
   lib/cache.js        النسخة المحفوظة لعرضها بدون إنترنت
   lib/settings.js     السمة (تلقائي/فاتح/داكن) وحجم الخط والتحديث التلقائي
   lib/render.js       رسم صورة النتيجة (Canvas) · lib/pdf.js ملف PDF · lib/share.js المشاركة
   lib/backStack.js    زر الرجوع يغلق النوافذ المفتوحة أولاً
-  data/               faculties.js (الكليات والأقسام) · students.js (طلاب تجريبيون)
+  data/               faculties.js (الكليات والأقسام) · config.js (عنوان Supabase ومفتاح التجربة)
   styles/base.css     الألوان (فاتح/داكن) + تصميم الجوال + تصميم الشاشات الكبيرة
 android/              مشروع أندرويد الأصلي
 tools/bump-version.mjs  npm run bump ← يزيد الإصدار (V0.05 → V0.06)
 ```
+
+## ما الجديد في V0.16
+- **الكليات والأقسام** تُقرأ من قاعدة البيانات بطلب واحد (`get_catalog`).
+- **البحث برقم القسم** بدل اسمه.
+- **إصلاح القفل:** الرقم نفسه في قسمين صار يُعدّ طالبين.
+
+## ما الجديد في V0.15
+- **الربط مع Supabase:** العلامات من قاعدة البيانات عبر الدالة `get_student_marks` (كلية الآداب حالياً).
+- **مفتاح تجربة** في `src/data/config.js`: لا توزّع هذه النسخة.
+- **عرض العلامات:** المجموع فقط، والتفاصيل عند الضغط على المادة. بدون ساعات.
+- **حذف الحساب** من الإعدادات (مؤقت للتجربة).
 
 ## ما الجديد في V0.14
 - **شاشة البداية:** ثانيتان في أول تشغيل وثانية بعده، والحركة 0.8 ثانية.
@@ -134,7 +145,7 @@ npm run license -- verify <الرمز> --device ABCD-EFGH-JKMN-PQRS
 > بعد سحب هذه النسخة شغّل `npm install` ثم `npm run cap:sync` ليُضاف الإضافتان الجديدتان إلى مشروع أندرويد.
 
 ### ربط المصدر الحقيقي للعلامات لاحقاً
-- عدّل `fetchStudent` في `src/lib/api.js` فقط، واجعل `SIMULATE_NETWORK = false` و`IS_DEMO = false` في `src/data/students.js`.
+- جلب البيانات في `src/lib/api.js`، ودالة السيرفر `public.get_student_marks` في Supabase.
 - لا تضع علامات الطلاب داخل التطبيق نفسه: ملف الـ APK يمكن فكّه. اجلبها من سيرفر وأضف تحقق هوية (رمز سري).
 
 ## قبل النشر على المتجر

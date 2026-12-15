@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Hero, { HeroChip } from '../components/Hero.jsx';
 import ScoreRing from '../components/ScoreRing.jsx';
 import CourseCard from '../components/CourseCard.jsx';
@@ -7,8 +7,7 @@ import PullIndicator from '../components/PullIndicator.jsx';
 import Icon from '../components/Icon.jsx';
 import { useNow } from '../hooks/useNow.js';
 import { usePullToRefresh } from '../hooks/usePullToRefresh.js';
-import { fmt, gradeOf, passMarkFor, stats } from '../lib/grades.js';
-import { IS_DEMO } from '../data/students.js';
+import { bestAttempts, fmt, gradeOf, passMarkFor, stats } from '../lib/grades.js';
 import { ago, failedPhrase } from '../lib/time.js';
 
 // بحث عربي متسامح: يتجاهل التشكيل واختلاف الألف والياء/الألف المقصورة والتاء المربوطة
@@ -20,7 +19,6 @@ const SORTS = [
   { value: 'high', label: 'الأعلى علامة' },
   { value: 'low', label: 'الأدنى علامة' },
   { value: 'name', label: 'الاسم (أ-ي)' },
-  { value: 'credits', label: 'الأكثر ساعات' },
 ];
 
 // صفحة عرض علامات الطالب: بطاقة الطالب + المعدل + الفصول + بحث/تصفية/ترتيب + مشاركة + تحديث
@@ -35,27 +33,35 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
   const pull = usePullToRefresh(onRefresh, active && !refreshing);
 
   const pass = passMarkFor(student.faculty); // 50 للآداب و60 لغيرها
-  const all = useMemo(() => student.semesters.flatMap((s) => s.courses), [student]);
+  const all = useMemo(() => bestAttempts(student.semesters), [student]);
   const total = useMemo(() => stats(all, pass), [all, pass]);
-  const cur = student.semesters[sem];
+  const cur = student.semesters[sem] ?? { courses: [] };
   const curStats = useMemo(() => stats(cur.courses, pass), [cur, pass]);
   const g = gradeOf(total.avg, pass);
 
   const counts = useMemo(() => {
-    const ok = cur.courses.filter((c) => c.total >= pass).length;
-    return { all: cur.courses.length, pass: ok, fail: cur.courses.length - ok };
+    const s = stats(cur.courses, pass);
+    return { all: s.count, pass: s.passed, fail: s.failed };
   }, [cur, pass]);
+  const tabs = useRef(null);
+  useEffect(() => {
+    const box = tabs.current;
+    const on = box?.querySelector('.on');
+    if (!active || !on) return;
+    const a = on.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    box.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+  }, [sem, active]);
 
   const view = useMemo(() => {
     let list = cur.courses.slice();
     const nq = norm(q);
     if (nq) list = list.filter((c) => norm(c.name).includes(nq));
-    if (filter === 'pass') list = list.filter((c) => c.total >= pass);
-    if (filter === 'fail') list = list.filter((c) => c.total < pass);
-    if (sort === 'high') list.sort((a, b) => b.total - a.total);
-    else if (sort === 'low') list.sort((a, b) => a.total - b.total);
+    if (filter === 'pass') list = list.filter((c) => c.score != null && c.score >= pass);
+    if (filter === 'fail') list = list.filter((c) => c.score != null && c.score < pass);
+    if (sort === 'high') list.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    else if (sort === 'low') list.sort((a, b) => (a.score ?? 101) - (b.score ?? 101));
     else if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-    else if (sort === 'credits') list.sort((a, b) => b.credits - a.credits || a.name.localeCompare(b.name, 'ar'));
     return list;
   }, [cur, filter, sort, q, pass]);
 
@@ -103,12 +109,12 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
           <section className={'summary t-' + g.tone}>
             <div className="ring-wrap">
               <ScoreRing value={total.avg} tone={g.tone} />
-              <div className="ring-num"><b>{fmt(total.avg)}</b><span>المعدل العام</span></div>
+              <div className="ring-num"><b>{total.avg == null ? '—' : fmt(total.avg)}</b><span>المعدل العام</span></div>
             </div>
             <ul className="kpis">
               <li><b>{g.label}</b><span>التقدير العام</span></li>
-              <li><b>{total.passedCredits}/{total.credits}</b><span>ساعات منجزة</span></li>
-              <li className={total.failed ? 'bad' : ''}><b>{total.passed}/{all.length}</b><span>مواد ناجحة</span></li>
+              <li><b>{total.count - total.passed}</b><span>مواد غير منجزة</span></li>
+              <li className={total.failed ? 'bad' : ''}><b>{total.passed}/{total.count}</b><span>مواد ناجحة</span></li>
             </ul>
           </section>
 
@@ -119,7 +125,7 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
         </div>
 
         <div className="result-main">
-          <div className="tabs" role="tablist" aria-label="الفصول الدراسية" onKeyDown={onTabsKey}>
+          <div ref={tabs} className="tabs" role="tablist" aria-label="الفصول الدراسية" onKeyDown={onTabsKey}>
             {student.semesters.map((s, i) => {
               const m = s.name.match(/^(.*?)\s*(\d{4}-\d{4})$/);
               return (
@@ -133,7 +139,7 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
 
           <div className="sem-head">
             <span>معدل الفصل</span>
-            <b className={'t-' + gradeOf(curStats.avg, pass).tone}>{fmt(curStats.avg)}</b>
+            <b className={'t-' + gradeOf(curStats.avg, pass).tone}>{curStats.avg == null ? '—' : fmt(curStats.avg)}</b>
           </div>
 
           {counts.fail > 0 && filter !== 'fail' && (
@@ -175,7 +181,6 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
             </div>
           )}
 
-          {IS_DEMO && <p className="demo-note">بيانات تجريبية للعرض فقط</p>}
           <button className="ghost" onClick={onNewSearch}>بحث جديد</button>
         </div>
       </div>

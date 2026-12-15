@@ -42,10 +42,11 @@ public class DeviceLockPlugin extends Plugin {
         }
         try {
             BlockstoreClient client = Blockstore.getClient(getContext());
+          
             StoreBytesData request = new StoreBytesData.Builder()
-                    .setBytes(value.getBytes(StandardCharsets.UTF_8))
-                    .setKeys(Arrays.asList(key))
-                    .build();
+                   .setBytes(value.getBytes(StandardCharsets.UTF_8))
+                   .setKey(key)
+                   .build();
             client.storeBytes(request)
                     .addOnSuccessListener(result -> call.resolve())
                     .addOnFailureListener(e -> call.reject("blockstore_set_failed: " + e.getMessage()));
