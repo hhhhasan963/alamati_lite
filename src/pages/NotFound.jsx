@@ -1,11 +1,11 @@
 import Hero, { HeroText } from '../components/Hero.jsx';
 
 // لا علامات لهذا الرقم، أو تعذّر الاتصال (kind="offline")
-export default function NotFound({ kind, faculty, department, studentId, onEditId, onRetry, onRestart, active }) {
+export default function NotFound({ kind, faculty, department, studentId, onBack, onEditId, onRetry, onRestart, active }) {
   const offline = kind === 'offline';
   return (
     <main className="screen">
-      <Hero title="النتيجة" onBack={onEditId} active={active} sig={String(kind)}>
+      <Hero title="النتيجة" onBack={onBack} active={active} sig={String(kind)}>
         <HeroText badge={`${faculty.name} · ${department}`} title="النتيجة" sub={offline ? 'تعذّر الاتصال' : 'لا توجد علامات'} />
       </Hero>
       <div className="center-msg" role="status">

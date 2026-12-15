@@ -75,6 +75,11 @@ export default function App() {
   useEffect(() => {
     if (!student && needsStudent(tab)) setTab('home');
   }, [student, tab]);
+  // ---- الرجوع (السهم وزر الهاتف) يذهب إلى الرئيسية دائماً، ولا يعود إلى خطوات اختيار الطالب
+  const goHome = () => {
+    if (student) setTab('home');
+    else restart();
+  };
   // أول تشغيل: 3 ثوانٍ ثم شرح قصير؛ بعده ثانية واحدة فقط
   const [firstLaunch] = useState(isFirstLaunch);
   const [intro, setIntro] = useState(needsOnboarding); // يظهر بعد شاشة البداية
@@ -108,17 +113,6 @@ export default function App() {
     setData(null);
     setStep('id');
   }, []);
-
-  // ---- الرجوع خطوة واحدة (نفس منطق السهم وزر أندرويد)
-  const back = useCallback(() => {
-    if (step === 'department') setStep('faculty');
-    else if (step === 'id') setStep('department');
-    else if (step === 'searching') setStep('id');
-    else if (step === 'result') {
-      if (student) restart();
-      else setStep('id');
-    }
-  }, [step, student, restart]);
 
   // ---- أول بحث: ننتظر 3 ثوانٍ على الأقل ثم نطبّق قفل «طالب واحد لكل جهاز» قبل عرض أي علامات
   const lockRef = useRef(lock);
@@ -174,7 +168,7 @@ export default function App() {
   };
   const cancelClaim = () => {
     setPending(null);
-    revertSelection();
+    restart();
   };
 
   // عند الإقلاع: مستخدم قديم لديه طالب محفوظ ولم يُربط بعد → نربطه تلقائياً؛ وإن كان ممنوعاً (انتهى اشتراكه) نعيده للبداية مع نافذة الاشتراك
@@ -234,18 +228,14 @@ export default function App() {
 
   // ---- زر رجوع أندرويد: يتجاهل أثناء شاشة البداية، يغلق النوافذ أولاً، ثم يعود للعلامات، ثم يرجع خطوة
   const state = useRef({});
-  state.current = { booting, step, tab, back, setTab, student };
+  state.current = { booting, step, tab, goHome, student };
   useAndroidBack(
     () => {
       const s = state.current;
       if (s.booting) return true;
       if (handleBack()) return true;
-      if (s.tab !== 'home') {
-        s.setTab('home');
-        return true;
-      }
-      if (s.step === 'faculty' || (s.step === 'result' && s.student)) return false;
-      s.back();
+      if (s.tab === 'home' && (s.step === 'faculty' || (s.step === 'result' && s.student))) return false;
+      s.goHome();
       return true;
     },
     () => showToast('اضغط مرة أخرى للخروج')
@@ -280,7 +270,7 @@ export default function App() {
               <Department
                 active={homeOn}
                 faculty={faculty}
-                onBack={back}
+                onBack={goHome}
                 onPick={(d) => {
                   setDepartment(d);
                   setStep('id');
@@ -293,7 +283,7 @@ export default function App() {
                 faculty={faculty}
                 department={department}
                 initial={studentId}
-                onBack={back}
+                onBack={goHome}
                 onSubmit={(id) => {
                   setStudentId(id);
                   saveSelection({ facultyId: faculty.id, department, studentId: id });
@@ -303,10 +293,10 @@ export default function App() {
                 }}
               />
             )}
-            {step === 'searching' && <Searching onBack={back} active={homeOn} faculty={faculty} department={department} />}
+            {step === 'searching' && <Searching onBack={goHome} active={homeOn} faculty={faculty} department={department} />}
             {step === 'result' &&
               (student ? (
-                <Home student={student} active={homeOn && !booting} onOpenGrades={() => go('grades')} />
+                <Home student={student} active={homeOn} onOpenGrades={() => go('grades')} />
               ) : (
                 <NotFound
                   active={homeOn}
@@ -314,6 +304,7 @@ export default function App() {
                   faculty={faculty}
                   department={department}
                   studentId={studentId}
+                  onBack={goHome}
                   onEditId={() => setStep('id')}
                   onRetry={() => setStep('searching')}
                   onRestart={restart}
@@ -331,6 +322,7 @@ export default function App() {
                 online={online}
                 active={tab === 'grades' && !booting}
                 onRefresh={() => refresh()}
+                onBack={goHome}
                 onNewSearch={restart}
                 onToast={showToast}
               />
@@ -339,6 +331,7 @@ export default function App() {
 
           <div className="pane" hidden={tab !== 'profile'}>
             <Profile
+              onBack={goHome}
               active={tab === 'profile'}
               selection={selection}
               student={student}
@@ -354,6 +347,7 @@ export default function App() {
 
           <div className="pane" hidden={tab !== 'settings'}>
             <Settings
+              onBack={goHome}
               active={tab === 'settings'}
               onOpenLicense={() => setLicenseSheet({ reason: 'settings' })}
               onShowIntro={() => setIntro(true)}
@@ -373,7 +367,7 @@ export default function App() {
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} onClose={() => setLicenseSheet(null)} onToast={showToast} />
       <TabBar tab={tab} onTab={go} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
-      {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 3000 : 1000} />}
+      {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 2000 : 1000} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}
     </>
   );

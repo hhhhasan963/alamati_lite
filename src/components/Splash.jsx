@@ -10,7 +10,10 @@ export default function Splash({ onDone, duration = 3000 }) {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.add('splashing');
-    const start = Math.max(400, duration - 650);
+    const boot = document.getElementById('boot');
+    const drop = () => boot?.remove();
+    img.current?.decode?.().then(drop, drop);
+    const start = Math.max(200, duration - 800);
     const move = setTimeout(() => {
       const el = img.current;
       const to = [...document.querySelectorAll('.hero2 .hl, .brand img')].map((x) => x.getBoundingClientRect()).find((r) => r.width > 0 && r.height > 0);
@@ -24,7 +27,7 @@ export default function Splash({ onDone, duration = 3000 }) {
       el.style.transform = `translate(${x}px, ${y}px) scale(${to.height / from.height})`;
       setLeaving(' moving');
     }, start);
-    const done = setTimeout(onDone, start + 650);
+    const done = setTimeout(onDone, start + 800);
     return () => {
       clearTimeout(move);
       clearTimeout(done);

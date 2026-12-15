@@ -14,7 +14,7 @@ import { dayToDate, groupCode } from '../lib/license.js';
 
 const dstr = (d) => dayToDate(d).toISOString().slice(0, 10).replace(/-/g, '/');
 
-export default function Settings({ fetchedAt, hasSaved, onClearData, onOpenLicense, onShowIntro, onToast, active }) {
+export default function Settings({ fetchedAt, hasSaved, onClearData, onOpenLicense, onShowIntro, onToast, onBack, active }) {
   const { settings, update } = useSettings();
   const lock = useLock();
   const { plan } = lock;
@@ -22,7 +22,7 @@ export default function Settings({ fetchedAt, hasSaved, onClearData, onOpenLicen
 
   return (
     <main className="screen">
-      <Hero title="الإعدادات" active={active} sig="settings">
+      <Hero onBack={onBack} title="الإعدادات" active={active} sig="settings">
         <HeroText title="الإعدادات" sub="المظهر والبيانات وحول التطبيق" />
       </Hero>
 

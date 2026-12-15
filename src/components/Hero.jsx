@@ -98,7 +98,14 @@ export default function Hero({ title, onBack, actions, showLogo = false, sig = '
       m.el.style.transform = `translateY(${m.dy * p}px) scale(${1 + (m.s - 1) * p})`;
       m.el.style.setProperty('--chip', 1 - p);
     });
-    if (tall) h.classList.toggle('min', p > 0.6);
+    const [first, second] = tall ? h.querySelector('.hx')?.children || [] : [];
+    if (first && second) {
+      const down = Math.min(1, p * 2);
+      const across = Math.max(0, p * 2 - 1);
+      const gap = first.offsetLeft - second.offsetLeft;
+      first.style.transform = `translate(${-gap * across}px, ${-22 * down}px)`;
+      second.style.transform = `translateY(${22 * down}px)`;
+    }
     // الشعار يتحرّك ويصغر من مكانه الكبير إلى خانته في الشريط
     const hl = h.querySelector('.hl');
     const L0 = HL.current;

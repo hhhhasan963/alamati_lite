@@ -31,7 +31,10 @@ export async function listenBack(handle, onFirstExit) {
   let armed = false;
   let timer = 0;
   const sub = await App.addListener('backButton', () => {
-    if (handle()) return;
+    if (handle()) {
+      armed = false;
+      return;
+    }
     if (armed) {
       App.exitApp();
       return;

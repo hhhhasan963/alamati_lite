@@ -8,7 +8,7 @@ import { ago, stamp } from '../lib/time.js';
 import { copyText } from '../lib/clipboard.js';
 
 // الملف الشخصي: بيانات الطالب المسجَّل + ملخص أكاديمي + تسجيل الخروج (نسيان الطالب)
-export default function Profile({ selection, student, fetchedAt, onOpenGrades, onSignOut, onToast, active }) {
+export default function Profile({ selection, student, fetchedAt, onOpenGrades, onSignOut, onToast, onBack, active }) {
   const [confirm, setConfirm] = useState(false);
   const all = useMemo(() => (student ? student.semesters.flatMap((s) => s.courses) : []), [student]);
   const pass = passMarkFor(student?.faculty ?? selection?.faculty?.name);
@@ -19,7 +19,7 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
   if (!selection) {
     return (
       <main className="screen">
-        <Hero title="الملف الشخصي" active={active} sig="empty">
+        <Hero onBack={onBack} title="الملف الشخصي" active={active} sig="empty">
           <HeroText title="الملف الشخصي" sub="لا يوجد طالب مسجَّل" />
         </Hero>
         <div className="center-msg">
@@ -37,7 +37,7 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
 
   return (
     <main className="screen">
-      <Hero title={student ? student.name : 'الملف الشخصي'} active={active} sig={selection.studentId + (student ? 1 : 0)}>
+      <Hero onBack={onBack} title={student ? student.name : 'الملف الشخصي'} active={active} sig={selection.studentId + (student ? 1 : 0)}>
         <HeroText
           badge={`${selection.faculty.name} · ${selection.department}`}
           title={student ? student.name : 'طالب بدون علامات'}

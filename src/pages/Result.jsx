@@ -24,7 +24,7 @@ const SORTS = [
 ];
 
 // صفحة عرض علامات الطالب: بطاقة الطالب + المعدل + الفصول + بحث/تصفية/ترتيب + مشاركة + تحديث
-export default function Result({ student, fetchedAt, refreshing, online, active, onRefresh, onNewSearch, onToast }) {
+export default function Result({ student, fetchedAt, refreshing, online, active, onRefresh, onBack, onNewSearch, onToast }) {
   const [semRaw, setSem] = useState(student.semesters.length - 1); // أحدث فصل افتراضياً
   const sem = Math.min(semRaw, student.semesters.length - 1);
   const [filter, setFilter] = useState('all');
@@ -81,6 +81,7 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
       <Hero
         title={student.name}
         bar={3}
+        onBack={onBack}
         active={active}
         sig={[student.id, student.name, student.year, student.department].join('|')}
         actions={
