@@ -21,7 +21,7 @@ import { APP_VERSION } from './version.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
 import { useOnline } from './hooks/useOnline.js';
 import { useToast } from './hooks/useToast.js';
-import { OfflineError, fetchStudent } from './lib/api.js';
+import { BoundError, OfflineError, claimStudent, fetchStudent, lookupStudent, releaseDevice } from './lib/api.js';
 import { clearCache, loadCache, saveCache } from './lib/cache.js';
 import { handleBack } from './lib/backStack.js';
 import { useSettings } from './lib/SettingsContext.jsx';
@@ -117,37 +117,69 @@ export default function App() {
     setStep('id');
   }, []);
 
-  // ---- أول بحث: ننتظر 3 ثوانٍ على الأقل ثم نطبّق قفل «طالب واحد لكل جهاز» قبل عرض أي علامات
+  // ---- أول بحث: ننتظر 3 ثوانٍ على الأقل. السيرفر يعطي الاسم فقط ثم يُربط الجهاز بعد التأكيد
   const lockRef = useRef(lock);
   lockRef.current = lock;
+  const keyOf = () => studentKey(`${faculty.id}:${faculty.deptIds[department]}`, studentId);
+
+  // ربط الجهاز على السيرفر وجلب العلامات وعرضها
+  const finishClaim = async () => {
+    try {
+      const r = await claimStudent(studentId, faculty.name, department, faculty.deptIds[department]);
+      if (!r) {
+        setData({ student: null, fetchedAt: Date.now() });
+        setStep('result');
+        return;
+      }
+      const d = { student: r, fetchedAt: Date.now() };
+      setData(d);
+      saveCache({ studentId, student: r, fetchedAt: d.fetchedAt });
+      setStep('result');
+      setTab('grades');
+    } catch (e) {
+      if (e instanceof BoundError) {
+        revertSelection();
+        setLicenseSheet({ reason: 'bound' });
+      } else {
+        setData({ error: e instanceof OfflineError ? 'offline' : 'error' });
+        setStep('result');
+      }
+    }
+  };
+
   useEffect(() => {
     if (step !== 'searching') return undefined;
     let dead = false;
     (async () => {
-      const [r] = await Promise.all([fetchStudent(studentId, faculty.name, department, faculty.deptIds[department]).catch((e) => e), sleep(SEARCH_MS)]);
+      const [r] = await Promise.all([lookupStudent(studentId, faculty.deptIds[department]).catch((e) => e), sleep(SEARCH_MS)]);
       if (dead) return;
       if (r instanceof Error) {
         setData({ error: r instanceof OfflineError ? 'offline' : 'error' });
         setStep('result');
         return;
       }
-      if (!r) {
+      if (r.status === 'not_found') {
         setData({ student: null, fetchedAt: Date.now() }); // لا علامات: لا يُربط الجهاز
         setStep('result');
         return;
       }
+      if (r.status === 'bound_other') {
+        revertSelection();
+        setLicenseSheet({ reason: 'bound' });
+        return;
+      }
       const ls = await lockRef.current.whenReady();
       if (dead) return;
-      const key = studentKey(`${faculty.id}:${faculty.deptIds[department]}`, studentId);
+      const key = keyOf();
       const verdict = decide(ls.lock, key, ls.plan.limit);
-      const d = { student: r, fetchedAt: Date.now() };
       if (verdict === 'allowed') {
-        setData(d);
-        saveCache({ studentId, student: r, fetchedAt: d.fetchedAt });
-        setStep('result');
-        setTab('grades');
+        await finishClaim();
+      } else if (verdict === 'new' && r.bound) {
+        // الجهاز مرتبط بهذا الطالب أصلاً على السيرفر (مثلاً بعد مسح بيانات التطبيق)
+        await lockRef.current.claim({ k: key, id: studentId, f: faculty.id });
+        await finishClaim();
       } else if (verdict === 'new') {
-        setPending({ ...d, key }); // نافذة تأكيد الربط
+        setPending({ key, preview: { id: studentId, name: r.name, faculty: faculty.name, department } }); // نافذة تأكيد الربط
       } else {
         revertSelection();
         setLicenseSheet({ reason: ls.plan.plan === 'expired' ? 'expired' : 'limit' });
@@ -162,12 +194,9 @@ export default function App() {
   const confirmClaim = async () => {
     const p = pending;
     if (!p) return;
-    await lockRef.current.claim({ k: p.key, id: studentId, f: faculty.id });
-    saveCache({ studentId, student: p.student, fetchedAt: p.fetchedAt });
-    setData({ student: p.student, fetchedAt: p.fetchedAt });
     setPending(null);
-    setStep('result');
-    setTab('grades');
+    await lockRef.current.claim({ k: p.key, id: studentId, f: faculty.id });
+    await finishClaim();
   };
   const cancelClaim = () => {
     setPending(null);
@@ -207,7 +236,10 @@ export default function App() {
         else clearCache();
         if (!silent) showToast('تم التحديث');
       } catch (e) {
-        showToast(e instanceof OfflineError ? 'لا يوجد اتصال — يعرض آخر نسخة محفوظة' : 'تعذّر التحديث');
+        if (e instanceof BoundError) {
+          restart();
+          showToast('هذا الجهاز لم يعد مرتبطاً بالطالب');
+        } else showToast(e instanceof OfflineError ? 'لا يوجد اتصال — يعرض آخر نسخة محفوظة' : 'تعذّر التحديث');
       } finally {
         busy.current = false;
         setRefreshing(false);
@@ -351,6 +383,12 @@ export default function App() {
           <div className="pane" hidden={tab !== 'settings'}>
             <Settings
               onDeleteAccount={async () => {
+                try {
+                  await releaseDevice();
+                } catch {
+                  showToast('تعذّر فك الربط، تأكد من الاتصال');
+                  return;
+                }
                 await lock.reset();
                 restart();
                 showToast('تم حذف الحساب');
@@ -371,7 +409,7 @@ export default function App() {
         </div>
       </div>
 
-      <ClaimSheet open={!!pending} student={pending?.student} limit={lock.plan.limit} count={lock.lock.students.length} onConfirm={confirmClaim} onCancel={cancelClaim} />
+      <ClaimSheet open={!!pending} student={pending?.preview} limit={lock.plan.limit} count={lock.lock.students.length} onConfirm={confirmClaim} onCancel={cancelClaim} />
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} onClose={() => setLicenseSheet(null)} onToast={showToast} />
       <TabBar tab={tab} onTab={go} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />

@@ -31,7 +31,9 @@ export default function LicenseSheet({ open, reason = 'settings', onClose, onToa
   const title = reason === 'settings' ? 'تفعيل الاشتراك' : reason === 'expired' ? 'انتهى الاشتراك' : 'يلزم اشتراك';
 
   const msg =
-    reason === 'limit'
+    reason === 'bound'
+      ? 'هذا الجهاز مرتبط برقم جامعي آخر. للبحث عن علامات طالب آخر فعّل اشتراكاً.'
+      : reason === 'limit'
       ? `هذا الجهاز مرتبط بالطالب (${ids}) وهو الحد المسموح حالياً (${lock.plan.limit}). للبحث عن علامات طالب آخر فعّل اشتراكاً.`
       : reason === 'expired'
         ? 'انتهى اشتراكك، فيعمل على هذا الجهاز الطالب الأول فقط. جدّد الاشتراك للبحث عن بقية الطلاب.'

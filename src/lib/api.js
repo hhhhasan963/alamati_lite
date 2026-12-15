@@ -29,7 +29,36 @@ export function toStudent(row, { id, faculty, department }) {
   return { id, name: row.name, faculty, department, year: maxYear ? yearName(maxYear) : '', subjects: list };
 }
 
-export async function fetchStudent(id, facultyName, department, departmentId) {
-  const row = await rpc('get_student_marks', { p_department_id: departmentId, p_university_id: Number(id) });
-  return row ? toStudent(row, { id, faculty: facultyName, department }) : null;
+export class BoundError extends Error {
+  constructor(status) {
+    super(status);
+    this.name = 'BoundError';
+    this.status = status;
+  }
 }
+
+const ids = (departmentId, id) => ({ p_department_id: departmentId, p_university_id: Number(id) });
+
+// بحث أولي: اسم الطالب فقط (بلا علامات). status: ok | not_found | bound_other
+export async function lookupStudent(id, departmentId) {
+  return rpc('lookup_student', ids(departmentId, id), { withDevice: true });
+}
+
+// ربط الجهاز بالطالب (أو التأكد من الربط) وجلب العلامات
+export async function claimStudent(id, facultyName, department, departmentId) {
+  const r = await rpc('claim_student', ids(departmentId, id), { withDevice: true });
+  if (r.status === 'ok') return toStudent(r, { id, faculty: facultyName, department });
+  if (r.status === 'not_found') return null;
+  throw new BoundError(r.status);
+}
+
+// تحديث العلامات (يتطلب أن يكون الجهاز مرتبطاً بهذا الطالب)
+export async function fetchStudent(id, facultyName, department, departmentId) {
+  const r = await rpc('get_student_marks', ids(departmentId, id), { withDevice: true });
+  if (r.status === 'ok') return toStudent(r, { id, faculty: facultyName, department });
+  if (r.status === 'not_found') return null;
+  throw new BoundError(r.status);
+}
+
+// فك ربط هذا الجهاز (مؤقت: من الإعدادات)
+export const releaseDevice = () => rpc('release_device', {}, { withDevice: true });
