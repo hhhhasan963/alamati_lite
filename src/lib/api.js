@@ -60,5 +60,11 @@ export async function fetchStudent(id, facultyName, department, departmentId) {
   throw new BoundError(r.status);
 }
 
+// الطالب المرتبط بهذا الجهاز على السيرفر: null إن لم يكن مرتبطاً
+export async function getBinding() {
+  const r = await rpc('get_device_binding', {}, { withDevice: true });
+  return r.status === 'ok' ? { departmentId: r.department_id, universityId: String(r.university_id), name: r.name } : null;
+}
+
 // فك ربط هذا الجهاز (مؤقت: من الإعدادات)
 export const releaseDevice = () => rpc('release_device', {}, { withDevice: true });

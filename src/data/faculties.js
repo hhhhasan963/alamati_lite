@@ -28,6 +28,18 @@ try {
   if (saved?.length) set(saved.map(toFaculty), 'ready');
 } catch {}
 
+// يجد الكلية والقسم من رقم القسم (ينتظر تحميل الكليات إن لزم)
+export async function findDepartment(departmentId) {
+  const look = () => {
+    for (const f of state.list) {
+      const name = f.departments.find((d) => f.deptIds[d] === departmentId);
+      if (name) return { faculty: f, department: name };
+    }
+    return null;
+  };
+  return look() ?? (await loadCatalog(), look());
+}
+
 export function loadCatalog() {
   pending ??= (async () => {
     if (!state.list.length) set([], 'loading');

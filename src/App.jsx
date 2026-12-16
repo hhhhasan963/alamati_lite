@@ -16,12 +16,13 @@ import Onboarding from './components/Onboarding.jsx';
 import ClaimSheet from './components/ClaimSheet.jsx';
 import LicenseSheet from './components/LicenseSheet.jsx';
 import logo from './assets/logo.png';
-import { FACULTIES, loadCatalog } from './data/faculties.js';
+import { FACULTIES, findDepartment, loadCatalog } from './data/faculties.js';
+import { BoundNotice, SwitchPrompt } from './components/BoundSheets.jsx';
 import { APP_VERSION } from './version.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
 import { useOnline } from './hooks/useOnline.js';
 import { useToast } from './hooks/useToast.js';
-import { BoundError, OfflineError, claimStudent, fetchStudent, lookupStudent, releaseDevice } from './lib/api.js';
+import { BoundError, OfflineError, claimStudent, fetchStudent, getBinding, lookupStudent, releaseDevice } from './lib/api.js';
 import { clearCache, loadCache, saveCache } from './lib/cache.js';
 import { handleBack } from './lib/backStack.js';
 import { useSettings } from './lib/SettingsContext.jsx';
@@ -61,6 +62,9 @@ export default function App() {
   const lock = useLock();
   const [pending, setPending] = useState(null); // نتيجة بانتظار تأكيد ربط الجهاز بالطالب
   const [licenseSheet, setLicenseSheet] = useState(null); // { reason }
+  const [boundNotice, setBoundNotice] = useState(null); // الرقم المرتبط بالجهاز بعد محاولة بحث عن رقم آخر
+  const [switchPrompt, setSwitchPrompt] = useState(null); // عرض الانتقال إلى الرقم المرتبط عند فتح التطبيق
+  const [tick, setTick] = useState(0);
 
   const student = data?.student ?? null;
   // الكليات والأقسام: طلب واحد عند الإقلاع، ويُعاد عند عودة الاتصال
@@ -117,6 +121,45 @@ export default function App() {
     setStep('id');
   }, []);
 
+  // ---- العودة إلى الرقم المرتبط بالجهاز على السيرفر (يُعاد البحث به تلقائياً)
+  const restoreBound = async (b) => {
+    const found = await findDepartment(b.departmentId);
+    if (!found) {
+      restart();
+      showToast('تعذّر تحميل الكليات، حاول مرة أخرى');
+      return;
+    }
+    setFaculty(found.faculty);
+    setDepartment(found.department);
+    setStudentId(b.universityId);
+    saveSelection({ facultyId: found.faculty.id, departmentId: b.departmentId, studentId: b.universityId });
+    setRegistered(true);
+    setData(null);
+    setStep('searching');
+    setTab('home');
+    setTick((t) => t + 1);
+  };
+  // بحث عن رقم والجهاز مرتبط بغيره: نخبر المستخدم ثم نعيده للرقم المرتبط
+  const handleBound = async () => {
+    try {
+      const b = await getBinding();
+      if (b) {
+        setBoundNotice(b);
+        return;
+      }
+    } catch {}
+    revertSelection();
+    setLicenseSheet({ reason: 'bound' });
+  };
+
+  // عند فتح التطبيق دون طالب محفوظ: إن كان الجهاز مرتبطاً برقم نعرض الانتقال إليه
+  const promptedBound = useRef(false);
+  useEffect(() => {
+    if (booting || intro || promptedBound.current || saved) return;
+    promptedBound.current = true;
+    getBinding().then((b) => b && setSwitchPrompt(b), () => {});
+  }, [booting, intro, saved]);
+
   // ---- أول بحث: ننتظر 3 ثوانٍ على الأقل. السيرفر يعطي الاسم فقط ثم يُربط الجهاز بعد التأكيد
   const lockRef = useRef(lock);
   lockRef.current = lock;
@@ -138,8 +181,7 @@ export default function App() {
       setTab('grades');
     } catch (e) {
       if (e instanceof BoundError) {
-        revertSelection();
-        setLicenseSheet({ reason: 'bound' });
+        await handleBound();
       } else {
         setData({ error: e instanceof OfflineError ? 'offline' : 'error' });
         setStep('result');
@@ -164,8 +206,7 @@ export default function App() {
         return;
       }
       if (r.status === 'bound_other') {
-        revertSelection();
-        setLicenseSheet({ reason: 'bound' });
+        await handleBound();
         return;
       }
       const ls = await lockRef.current.whenReady();
@@ -189,7 +230,7 @@ export default function App() {
       dead = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [step, tick]);
 
   const confirmClaim = async () => {
     const p = pending;
@@ -410,6 +451,25 @@ export default function App() {
       </div>
 
       <ClaimSheet open={!!pending} student={pending?.preview} limit={lock.plan.limit} count={lock.lock.students.length} onConfirm={confirmClaim} onCancel={cancelClaim} />
+      <SwitchPrompt
+        open={!!switchPrompt}
+        binding={switchPrompt}
+        onSwitch={() => {
+          const b = switchPrompt;
+          setSwitchPrompt(null);
+          restoreBound(b);
+        }}
+        onClose={() => setSwitchPrompt(null)}
+      />
+      <BoundNotice
+        open={!!boundNotice}
+        binding={boundNotice}
+        onContinue={() => {
+          const b = boundNotice;
+          setBoundNotice(null);
+          restoreBound(b);
+        }}
+      />
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} onClose={() => setLicenseSheet(null)} onToast={showToast} />
       <TabBar tab={tab} onTab={go} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
