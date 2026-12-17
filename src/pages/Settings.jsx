@@ -13,7 +13,7 @@ import { dayToDate, groupCode } from '../lib/license.js';
 
 const dstr = (d) => dayToDate(d).toISOString().slice(0, 10).replace(/-/g, '/');
 
-export default function Settings({ fetchedAt, hasSaved, onClearData, onDeleteAccount, onOpenLicense, onShowIntro, onToast, onBack, active }) {
+export default function Settings({ fetchedAt, hasSaved, onClearData, onDeleteAccount, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
   const { settings, update } = useSettings();
   const lock = useLock();
   const { plan } = lock;
@@ -162,6 +162,12 @@ export default function Settings({ fetchedAt, hasSaved, onClearData, onDeleteAcc
           <div>
             <b>شرح التطبيق</b>
             <small>أعد عرض الشاشتين التعريفيتين</small>
+          </div>
+        </button>
+        <button className="row" onClick={onOpenPrivacy}>
+          <div>
+            <b>سياسة الخصوصية</b>
+            <small>ما نجمعه من بيانات وكيف تطلب حذفها</small>
           </div>
         </button>
         <div className="row"><span>الإصدار</span><b dir="ltr">{APP_VERSION}</b></div>

@@ -12,12 +12,14 @@ import Result from './pages/Result.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Profile from './pages/Profile.jsx';
 import Settings from './pages/Settings.jsx';
+import Privacy from './pages/Privacy.jsx';
 import Onboarding from './components/Onboarding.jsx';
 import ClaimSheet from './components/ClaimSheet.jsx';
 import LicenseSheet from './components/LicenseSheet.jsx';
 import logo from './assets/logo.png';
 import { FACULTIES, findDepartment, loadCatalog } from './data/faculties.js';
 import { BoundNotice, SwitchPrompt } from './components/BoundSheets.jsx';
+import UpdateGate from './components/UpdateGate.jsx';
 import { APP_VERSION } from './version.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
 import { useOnline } from './hooks/useOnline.js';
@@ -304,12 +306,16 @@ export default function App() {
 
   // ---- زر رجوع أندرويد: يتجاهل أثناء شاشة البداية، يغلق النوافذ أولاً، ثم يعود للعلامات، ثم يرجع خطوة
   const state = useRef({});
-  state.current = { booting, step, tab, goHome, student };
+  state.current = { booting, step, tab, goHome, setTab, student };
   useAndroidBack(
     () => {
       const s = state.current;
       if (s.booting) return true;
       if (handleBack()) return true;
+      if (s.tab === 'privacy') {
+        s.setTab('settings');
+        return true;
+      }
       if (s.tab === 'home' && (s.step === 'faculty' || (s.step === 'result' && s.student))) return false;
       s.goHome();
       return true;
@@ -326,7 +332,7 @@ export default function App() {
         <aside className="brand">
           <img src={logo} alt="" draggable="false" />
           <h1>علاماتي لايت</h1>
-          <SideNav tab={tab} onTab={go} />
+          <SideNav tab={tab === 'privacy' ? 'settings' : tab} onTab={go} />
           {(tab === 'home' || tab === 'grades') && <Stepper step={step} faculty={faculty} department={department} studentId={studentId} />}
           <small className="brand-ver">الإصدار <bdi dir="ltr">{APP_VERSION}</bdi></small>
         </aside>
@@ -437,6 +443,7 @@ export default function App() {
               onBack={goHome}
               active={tab === 'settings'}
               onOpenLicense={() => setLicenseSheet({ reason: 'settings' })}
+              onOpenPrivacy={() => setTab('privacy')}
               onShowIntro={() => setIntro(true)}
               onToast={showToast}
               fetchedAt={data?.fetchedAt}
@@ -447,10 +454,15 @@ export default function App() {
               }}
             />
           </div>
+
+          <div className="pane" hidden={tab !== 'privacy'}>
+            <Privacy active={tab === 'privacy'} onBack={() => setTab('settings')} />
+          </div>
         </div>
       </div>
 
       <ClaimSheet open={!!pending} student={pending?.preview} limit={lock.plan.limit} count={lock.lock.students.length} onConfirm={confirmClaim} onCancel={cancelClaim} />
+      <UpdateGate ready={!booting} />
       <SwitchPrompt
         open={!!switchPrompt}
         binding={switchPrompt}
@@ -471,7 +483,7 @@ export default function App() {
         }}
       />
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} onClose={() => setLicenseSheet(null)} onToast={showToast} />
-      <TabBar tab={tab} onTab={go} />
+      <TabBar tab={tab === 'privacy' ? 'settings' : tab} onTab={go} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
       {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 2000 : 1000} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}
