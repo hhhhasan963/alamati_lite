@@ -20,11 +20,13 @@ import logo from './assets/logo.png';
 import { FACULTIES, findDepartment, loadCatalog } from './data/faculties.js';
 import { BoundNotice, SwitchPrompt } from './components/BoundSheets.jsx';
 import UpdateGate from './components/UpdateGate.jsx';
+import NoticeSheet from './components/NoticeSheet.jsx';
+import CaptchaSheet from './components/CaptchaSheet.jsx';
 import { APP_VERSION } from './version.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
 import { useOnline } from './hooks/useOnline.js';
 import { useToast } from './hooks/useToast.js';
-import { BoundError, OfflineError, claimStudent, fetchStudent, getBinding, lookupStudent, releaseDevice } from './lib/api.js';
+import { BoundError, LimitError, OfflineError, claimStudent, fetchStudent, getBinding, lookupStudent, releaseDevice } from './lib/api.js';
 import { clearCache, loadCache, saveCache } from './lib/cache.js';
 import { handleBack } from './lib/backStack.js';
 import { useSettings } from './lib/SettingsContext.jsx';
@@ -44,6 +46,9 @@ function initial() {
   const cache = loadCache(saved.studentId);
   return { saved, data: cache ? { student: cache.student, fetchedAt: cache.fetchedAt } : null };
 }
+
+const fmtWait = (s) => (s < 60 ? `${Math.max(1, s)} ثانية` : s < 3600 ? `${Math.ceil(s / 60)} دقيقة` : `${Math.ceil(s / 3600)} ساعة`);
+const limitText = (e) => (e.status === 'blocked_version' ? 'يلزم تحديث التطبيق للمتابعة' : e.status === 'wait' ? `حاول بعد ${fmtWait(e.retryAfter)}` : 'تعذّر إكمال الطلب');
 
 export default function App() {
   const { settings } = useSettings();
@@ -67,6 +72,8 @@ export default function App() {
   const [boundNotice, setBoundNotice] = useState(null); // الرقم المرتبط بالجهاز بعد محاولة بحث عن رقم آخر
   const [switchPrompt, setSwitchPrompt] = useState(null); // عرض الانتقال إلى الرقم المرتبط عند فتح التطبيق
   const [tick, setTick] = useState(0);
+  const [notice, setNotice] = useState(null); // { title, message }
+  const [captcha, setCaptcha] = useState(false);
 
   const student = data?.student ?? null;
   // الكليات والأقسام: طلب واحد عند الإقلاع، ويُعاد عند عودة الاتصال
@@ -168,13 +175,19 @@ export default function App() {
   const keyOf = () => studentKey(`${faculty.id}:${faculty.deptIds[department]}`, studentId);
 
   // ربط الجهاز على السيرفر وجلب العلامات وعرضها
-  const finishClaim = async () => {
+  // سجل القفل المحلي لا يُكتب إلا بعد نجاح الربط على السيرفر
+  const lockRec = useRef(null);
+  const finishClaim = async (captchaToken) => {
     try {
-      const r = await claimStudent(studentId, faculty.name, department, faculty.deptIds[department]);
+      const r = await claimStudent(studentId, faculty.name, department, faculty.deptIds[department], captchaToken);
       if (!r) {
         setData({ student: null, fetchedAt: Date.now() });
         setStep('result');
         return;
+      }
+      if (lockRec.current) {
+        await lockRef.current.claim(lockRec.current);
+        lockRec.current = null;
       }
       const d = { student: r, fetchedAt: Date.now() };
       setData(d);
@@ -182,7 +195,12 @@ export default function App() {
       setStep('result');
       setTab('grades');
     } catch (e) {
-      if (e instanceof BoundError) {
+      if (e instanceof LimitError && e.status === 'captcha_required') {
+        setCaptcha(true);
+      } else if (e instanceof LimitError) {
+        revertSelection();
+        showToast(limitText(e));
+      } else if (e instanceof BoundError) {
         await handleBound();
       } else {
         setData({ error: e instanceof OfflineError ? 'offline' : 'error' });
@@ -190,6 +208,12 @@ export default function App() {
       }
     }
   };
+  const onCaptchaToken = useRef(null);
+  onCaptchaToken.current = (t) => {
+    setCaptcha(false);
+    finishClaim(t);
+  };
+  const captchaCb = useCallback((t) => onCaptchaToken.current(t), []);
 
   useEffect(() => {
     if (step !== 'searching') return undefined;
@@ -197,6 +221,12 @@ export default function App() {
     (async () => {
       const [r] = await Promise.all([lookupStudent(studentId, faculty.deptIds[department]).catch((e) => e), sleep(SEARCH_MS)]);
       if (dead) return;
+      if (r instanceof LimitError) {
+        revertSelection();
+        if (r.status === 'wait') setNotice({ title: 'محاولات كثيرة', message: `لقد جرّبت عدة أرقام. حاول مرة أخرى بعد ${fmtWait(r.retryAfter)}.` });
+        else showToast(limitText(r));
+        return;
+      }
       if (r instanceof Error) {
         setData({ error: r instanceof OfflineError ? 'offline' : 'error' });
         setStep('result');
@@ -219,7 +249,7 @@ export default function App() {
         await finishClaim();
       } else if (verdict === 'new' && r.bound) {
         // الجهاز مرتبط بهذا الطالب أصلاً على السيرفر (مثلاً بعد مسح بيانات التطبيق)
-        await lockRef.current.claim({ k: key, id: studentId, f: faculty.id });
+        lockRec.current = { k: key, id: studentId, f: faculty.id };
         await finishClaim();
       } else if (verdict === 'new') {
         setPending({ key, preview: { id: studentId, name: r.name, faculty: faculty.name, department } }); // نافذة تأكيد الربط
@@ -238,10 +268,11 @@ export default function App() {
     const p = pending;
     if (!p) return;
     setPending(null);
-    await lockRef.current.claim({ k: p.key, id: studentId, f: faculty.id });
+    lockRec.current = { k: p.key, id: studentId, f: faculty.id };
     await finishClaim();
   };
   const cancelClaim = () => {
+    lockRec.current = null;
     setPending(null);
     restart();
   };
@@ -282,7 +313,8 @@ export default function App() {
         if (e instanceof BoundError) {
           restart();
           showToast('هذا الجهاز لم يعد مرتبطاً بالطالب');
-        } else showToast(e instanceof OfflineError ? 'لا يوجد اتصال — يعرض آخر نسخة محفوظة' : 'تعذّر التحديث');
+        } else if (e instanceof LimitError) showToast(limitText(e));
+        else showToast(e instanceof OfflineError ? 'لا يوجد اتصال — يعرض آخر نسخة محفوظة' : 'تعذّر التحديث');
       } finally {
         busy.current = false;
         setRefreshing(false);
@@ -463,6 +495,16 @@ export default function App() {
 
       <ClaimSheet open={!!pending} student={pending?.preview} limit={lock.plan.limit} count={lock.lock.students.length} onConfirm={confirmClaim} onCancel={cancelClaim} />
       <UpdateGate ready={!booting} />
+      <NoticeSheet open={!!notice} title={notice?.title} message={notice?.message} onClose={() => setNotice(null)} />
+      <CaptchaSheet
+        open={captcha}
+        onToken={captchaCb}
+        onClose={() => {
+          lockRec.current = null;
+          setCaptcha(false);
+          restart();
+        }}
+      />
       <SwitchPrompt
         open={!!switchPrompt}
         binding={switchPrompt}

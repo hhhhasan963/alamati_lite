@@ -1,11 +1,7 @@
-import { APP_VERSION } from '../version.js';
 import { rpc } from './rpc.js';
+import { versionCode } from './versionCode.js';
 
-// V0.21 ← 21، V1.01 ← 1001 (نفس versionCode في أندرويد)
-export const versionCode = (v = APP_VERSION) => {
-  const m = /(\d+)\.(\d+)/.exec(v);
-  return m ? Number(m[1]) * 1000 + Number(m[2]) : 0;
-};
+export { versionCode };
 
 const KEY = 'alamati-lite.update.v1';
 const HOUR = 60 * 60 * 1000;
@@ -31,7 +27,7 @@ export async function checkUpdate() {
   const code = versionCode();
   const saved = read();
   try {
-    const r = await rpc('check_app_version', { p_version_code: code }, { withKey: false });
+    const r = await rpc('check_app_version', { p_version_code: code });
     const res = { status: r.status, name: r.latest_name, links: r.links, notes: r.notes, latest: r.latest_code };
     write({ code, last: res });
     if (res.status === 'optional' && snoozed?.latest === res.latest && snoozed.until > Date.now()) return { ...res, status: 'ok' };

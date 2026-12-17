@@ -1,6 +1,6 @@
 // الكليات وأقسامها تُقرأ من قاعدة البيانات (طلب واحد)، وتُحفظ نسخة منها على الجهاز
 import { useSyncExternalStore } from 'react';
-import { rpc } from '../lib/rpc.js';
+import { call } from '../lib/rpc.js';
 
 const KEY = 'alamati-lite.catalog.v1';
 
@@ -44,7 +44,7 @@ export function loadCatalog() {
   pending ??= (async () => {
     if (!state.list.length) set([], 'loading');
     try {
-      const rows = await rpc('get_catalog');
+      const rows = await call('catalog');
       try {
         localStorage.setItem(KEY, JSON.stringify(rows));
       } catch {}

@@ -1,6 +1,6 @@
-import { rpc } from './rpc.js';
+import { call } from './rpc.js';
 
-export { OfflineError } from './rpc.js';
+export { LimitError, OfflineError } from './rpc.js';
 
 const SESSIONS = { 1: 'الفصل الأول', 2: 'الفصل الثاني', 3: 'الدورة التكميلية' };
 const YEARS = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة'];
@@ -37,16 +37,14 @@ export class BoundError extends Error {
   }
 }
 
-const ids = (departmentId, id) => ({ p_department_id: departmentId, p_university_id: Number(id) });
+const ids = (departmentId, id) => ({ dept: departmentId, uid: Number(id) });
 
 // بحث أولي: اسم الطالب فقط (بلا علامات). status: ok | not_found | bound_other
-export async function lookupStudent(id, departmentId) {
-  return rpc('lookup_student', ids(departmentId, id), { withDevice: true });
-}
+export const lookupStudent = (id, departmentId) => call('lookup', ids(departmentId, id));
 
-// ربط الجهاز بالطالب (أو التأكد من الربط) وجلب العلامات
-export async function claimStudent(id, facultyName, department, departmentId) {
-  const r = await rpc('claim_student', ids(departmentId, id), { withDevice: true });
+// ربط الجهاز بالطالب (أو التأكد من الربط) وجلب العلامات. captcha: رمز التحقق عند الطلب
+export async function claimStudent(id, facultyName, department, departmentId, captcha) {
+  const r = await call('claim', { ...ids(departmentId, id), ...(captcha ? { captcha } : {}) });
   if (r.status === 'ok') return toStudent(r, { id, faculty: facultyName, department });
   if (r.status === 'not_found') return null;
   throw new BoundError(r.status);
@@ -54,7 +52,7 @@ export async function claimStudent(id, facultyName, department, departmentId) {
 
 // تحديث العلامات (يتطلب أن يكون الجهاز مرتبطاً بهذا الطالب)
 export async function fetchStudent(id, facultyName, department, departmentId) {
-  const r = await rpc('get_student_marks', ids(departmentId, id), { withDevice: true });
+  const r = await call('marks', ids(departmentId, id));
   if (r.status === 'ok') return toStudent(r, { id, faculty: facultyName, department });
   if (r.status === 'not_found') return null;
   throw new BoundError(r.status);
@@ -62,9 +60,9 @@ export async function fetchStudent(id, facultyName, department, departmentId) {
 
 // الطالب المرتبط بهذا الجهاز على السيرفر: null إن لم يكن مرتبطاً
 export async function getBinding() {
-  const r = await rpc('get_device_binding', {}, { withDevice: true });
+  const r = await call('binding');
   return r.status === 'ok' ? { departmentId: r.department_id, universityId: String(r.university_id), name: r.name } : null;
 }
 
 // فك ربط هذا الجهاز (مؤقت: من الإعدادات)
-export const releaseDevice = () => rpc('release_device', {}, { withDevice: true });
+export const releaseDevice = () => call('release');
