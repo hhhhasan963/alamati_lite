@@ -26,6 +26,8 @@ import { APP_VERSION } from './version.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
 import { useOnline } from './hooks/useOnline.js';
 import { useToast } from './hooks/useToast.js';
+import * as gate from './lib/refreshGate.js';
+import { checkStamp } from './lib/stamp.js';
 import { BoundError, LimitError, OfflineError, claimStudent, fetchStudent, getBinding, lookupStudent, releaseDevice } from './lib/api.js';
 import { clearCache, loadCache, saveCache } from './lib/cache.js';
 import { handleBack } from './lib/backStack.js';
@@ -112,6 +114,7 @@ export default function App() {
   const restart = useCallback(() => {
     clearSelection();
     clearCache();
+    gate.reset();
     setFaculty(null);
     setDepartment('');
     setStudentId('');
@@ -158,16 +161,22 @@ export default function App() {
       }
     } catch {}
     revertSelection();
-    setLicenseSheet({ reason: 'bound' });
+    setNotice({ title: 'تعذّر التحقق', message: 'تعذّر التحقق من ارتباط هذا الجهاز. حاول لاحقاً.' });
   };
 
   // عند فتح التطبيق دون طالب محفوظ: إن كان الجهاز مرتبطاً برقم نعرض الانتقال إليه
   const promptedBound = useRef(false);
   useEffect(() => {
-    if (booting || intro || promptedBound.current || saved) return;
+    if (booting || intro || promptedBound.current || saved || !online) return;
     promptedBound.current = true;
-    getBinding().then((b) => b && setSwitchPrompt(b), () => {});
-  }, [booting, intro, saved]);
+    // عند الفشل (دون اتصال مثلاً) نسمح بإعادة المحاولة عند عودة الاتصال
+    getBinding().then(
+      (b) => b && setSwitchPrompt(b),
+      () => {
+        promptedBound.current = false;
+      },
+    );
+  }, [booting, intro, saved, online]);
 
   // ---- أول بحث: ننتظر 3 ثوانٍ على الأقل. السيرفر يعطي الاسم فقط ثم يُربط الجهاز بعد التأكيد
   const lockRef = useRef(lock);
@@ -296,18 +305,45 @@ export default function App() {
   const sel = useRef({});
   sel.current = { faculty, department, studentId };
   const busy = useRef(false);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  // manual: تحديث يدوي (السحب أو الزر) يخضع للتهدئة. silent: بلا رسالة نجاح. force: بلا فحص البصمة ولا تهدئة (من إشعار)
   const refresh = useCallback(
-    async ({ silent = false } = {}) => {
+    async ({ silent = false, manual = false, force = false } = {}) => {
       const s = sel.current;
       if (busy.current || !s.faculty || !s.studentId) return;
+      if (manual && !force) {
+        const g = gate.check();
+        if (g.blocked) {
+          showToast(g.level >= 3 ? `أكثرت من الطلبات. انتظر ${fmtWait(g.remaining)}، وستتأخر الطلبات القادمة إذا استمررت` : 'انتظر قليلاً');
+          return;
+        }
+      }
       busy.current = true;
       setRefreshing(true);
       try {
-        const r = await fetchStudent(s.studentId, s.faculty.name, s.department, s.faculty.deptIds[s.department]);
+        const deptId = s.faculty.deptIds[s.department];
+        const old = dataRef.current?.student ?? null;
+        if (!force && old && old.v != null) {
+          const v = await checkStamp(deptId);
+          if (v !== null && v <= old.v) {
+            // لا علامات جديدة: لا استدعاء للخادم
+            const d = { student: old, fetchedAt: Date.now() };
+            setData(d);
+            saveCache({ studentId: s.studentId, student: old, fetchedAt: d.fetchedAt });
+            if (manual) gate.fruitless();
+            if (!silent) showToast('لا توجد علامات جديدة');
+            return;
+          }
+        }
+        const r = await fetchStudent(s.studentId, s.faculty.name, s.department, deptId);
         const d = { student: r, fetchedAt: Date.now() };
         setData(d);
         if (r) saveCache({ studentId: s.studentId, student: r, fetchedAt: d.fetchedAt });
         else clearCache();
+        if (r && old && r.v != null && r.v === old.v) {
+          if (manual) gate.fruitless();
+        } else gate.reset();
         if (!silent) showToast('تم التحديث');
       } catch (e) {
         if (e instanceof BoundError) {
@@ -435,7 +471,7 @@ export default function App() {
                 refreshing={refreshing}
                 online={online}
                 active={tab === 'grades' && !booting}
-                onRefresh={() => refresh()}
+                onRefresh={() => refresh({ manual: true })}
                 onBack={goHome}
                 onNewSearch={restart}
                 onToast={showToast}

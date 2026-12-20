@@ -1,4 +1,4 @@
-import { call } from './rpc.js';
+import { call, direct } from './rpc.js';
 
 export { LimitError, OfflineError } from './rpc.js';
 
@@ -26,7 +26,7 @@ export function toStudent(row, { id, faculty, department }) {
   const list = [...subjects.values()];
   for (const s of list) s.attempts.sort((x, y) => (x.order < y.order ? -1 : x.order > y.order ? 1 : 0));
   list.sort((x, y) => x.year - y.year || x.name.localeCompare(y.name, 'ar'));
-  return { id, name: row.name, faculty, department, year: maxYear ? yearName(maxYear) : '', subjects: list };
+  return { id, name: row.name, faculty, department, year: maxYear ? yearName(maxYear) : '', v: Number.isFinite(row.v) ? row.v : null, subjects: list };
 }
 
 export class BoundError extends Error {
@@ -52,7 +52,7 @@ export async function claimStudent(id, facultyName, department, departmentId, ca
 
 // تحديث العلامات (يتطلب أن يكون الجهاز مرتبطاً بهذا الطالب)
 export async function fetchStudent(id, facultyName, department, departmentId) {
-  const r = await call('marks', ids(departmentId, id));
+  const r = await direct('app_marks', { p_department_id: departmentId, p_university_id: Number(id) });
   if (r.status === 'ok') return toStudent(r, { id, faculty: facultyName, department });
   if (r.status === 'not_found') return null;
   throw new BoundError(r.status);
@@ -60,7 +60,7 @@ export async function fetchStudent(id, facultyName, department, departmentId) {
 
 // الطالب المرتبط بهذا الجهاز على السيرفر: null إن لم يكن مرتبطاً
 export async function getBinding() {
-  const r = await call('binding');
+  const r = await direct('app_binding');
   return r.status === 'ok' ? { departmentId: r.department_id, universityId: String(r.university_id), name: r.name } : null;
 }
 

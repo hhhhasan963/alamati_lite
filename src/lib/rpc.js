@@ -44,6 +44,22 @@ export async function rpc(name, params = {}) {
   return res.json();
 }
 
+// استدعاء مباشر لدالة في قاعدة البيانات (للمستخدم المجهول فقط): تحديث العلامات والربط المعروف
+export async function direct(fn, args = {}) {
+  const url = `${SUPABASE_URL}/rest/v1/rpc/${fn}`;
+  const body = { p_device: await getDevice(), p_ver: versionCode(), ...args };
+  let res;
+  for (let tries = 0; tries < 2; tries += 1) {
+    const token = await getToken(tries > 0);
+    res = await send(url, { Authorization: `Bearer ${token}` }, body);
+    if (res.status !== 401 && res.status !== 403) break;
+  }
+  if (!res.ok) throw new Error('server ' + res.status);
+  const r = await res.json();
+  if (r.status === 'wait' || r.status === 'blocked_version') throw new LimitError(r.status, r);
+  return r;
+}
+
 // البوابة الوحيدة: Edge Function باسم api. action=catalog لا تحتاج جلسة
 export async function call(action, params = {}) {
   const base = { action, ver: versionCode(), ...params };
