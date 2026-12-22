@@ -50,6 +50,11 @@ android/              مشروع أندرويد الأصلي
 tools/bump-version.mjs  npm run bump ← يزيد الإصدار (V0.05 → V0.06)
 ```
 
+## تفعيل الإشعارات (Firebase)
+**ملفان مختلفان، كل منهما في مكان:**
+1. `google-services.json` (إعداد التطبيق، غير سري): موجود في `android/app/google-services.json` وهو مُتجاهَل من git. للبناء على GitHub خزّنه Base64 في السر `GOOGLE_SERVICES_JSON` (الـworkflow يعيده ويضبط `VITE_PUSH=1`). للبناء المحلي: `VITE_PUSH=1 npm run android` (أو ضع `VITE_PUSH=1` في `.env`).
+2. مفتاح حساب الخدمة (**سري**): Firebase ▸ إعدادات المشروع ▸ Service accounts ▸ Generate new private key. محتوى ملف JSON كاملاً يوضع في سر Supabase باسم `FCM_SERVICE_ACCOUNT` (لوحة Supabase ▸ Edge Functions ▸ Secrets، أو `supabase secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"`). لا يدخل المشروع ولا git ولا أي محادثة.
+
 ## ما الجديد في V0.28
 - **إشعارات العلامات (FCM):** إشعار لكل علامة جديدة أو تتغيّر قيمتها، بنص «المادة: العلامة»، وخيار في الإعدادات لإخفاء العلامة.
 - نافذة تشرح الإشعارات بعد ربط الطالب، ومفتاحان في الإعدادات.
