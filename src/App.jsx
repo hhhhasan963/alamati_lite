@@ -22,7 +22,7 @@ import { BoundNotice, SwitchPrompt } from './components/BoundSheets.jsx';
 import UpdateGate from './components/UpdateGate.jsx';
 import NoticeSheet from './components/NoticeSheet.jsx';
 import PushPrompt from './components/PushPrompt.jsx';
-import { disablePush, enablePush, lastPushError, pushSupported, syncPush, watchPush } from './lib/push.js';
+import { disablePush, enablePush, lastPushError, pushStep, pushSupported, syncPush, watchPush } from './lib/push.js';
 import CaptchaSheet from './components/CaptchaSheet.jsx';
 import { APP_VERSION } from './version.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
@@ -399,7 +399,13 @@ export default function App() {
       update({ push: 'off' });
       return;
     }
-    const r = await enablePush(settings.hideMark);
+    showToast('جاري تفعيل الإشعارات...');
+    const r = await Promise.race([enablePush(settings.hideMark), new Promise((res) => setTimeout(() => res('hang'), 25000))]);
+    if (r === 'hang') {
+      update({ push: 'off' });
+      showToast(`تعذّر التفعيل: توقّف عند ${pushStep}`);
+      return;
+    }
     update({ push: r === 'ok' ? 'on' : 'off' });
     showToast(r === 'ok' ? 'تم تفعيل الإشعارات' : r === 'denied' ? 'فعّل إذن الإشعارات للتطبيق من إعدادات الجهاز' : `تعذّر تفعيل الإشعارات (${lastPushError || 'غير معروف'})`);
   };

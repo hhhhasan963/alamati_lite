@@ -46,14 +46,18 @@ async function getToken() {
 
 // سبب آخر فشل (للتشخيص: يظهر في رسالة التفعيل)
 export let lastPushError = '';
+// الخطوة الجارية الآن (للتشخيص عند التعليق)
+export let pushStep = '';
 
 // يطلب الإذن ويسجّل الرمز على الخادم. يرجع 'ok' | 'denied' | 'error'
 export async function enablePush(hide) {
   let step = 'plugin';
+  pushStep = step;
   lastPushError = '';
   try {
     const p = await plugin();
     step = 'permission';
+    pushStep = step;
     let perm = await p.checkPermissions();
     if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await p.requestPermissions();
     if (perm.receive !== 'granted') {
@@ -64,8 +68,10 @@ export async function enablePush(hide) {
       await p.createChannel({ id: 'marks', name: 'العلامات', description: 'إشعارات العلامات الجديدة', importance: 4, visibility: 1 });
     } catch {}
     step = 'fcm-token';
+    pushStep = step;
     const token = await getToken();
     step = 'server';
+    pushStep = step;
     const r = await direct('app_register_push', { p_token: token, p_hide: !!hide });
     if (r.status !== 'ok') {
       lastPushError = 'server status=' + r.status;
