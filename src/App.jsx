@@ -21,6 +21,8 @@ import { FACULTIES, findDepartment, loadCatalog } from './data/faculties.js';
 import { BoundNotice, SwitchPrompt } from './components/BoundSheets.jsx';
 import UpdateGate from './components/UpdateGate.jsx';
 import NoticeSheet from './components/NoticeSheet.jsx';
+import PushPrompt from './components/PushPrompt.jsx';
+import { disablePush, enablePush, pushSupported, syncPush, watchPush } from './lib/push.js';
 import CaptchaSheet from './components/CaptchaSheet.jsx';
 import { APP_VERSION } from './version.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
@@ -53,7 +55,7 @@ const fmtWait = (s) => (s < 60 ? `${Math.max(1, s)} ثانية` : s < 3600 ? `${
 const limitText = (e) => (e.status === 'blocked_version' ? 'يلزم تحديث التطبيق للمتابعة' : e.status === 'wait' ? `حاول بعد ${fmtWait(e.retryAfter)}` : 'تعذّر إكمال الطلب');
 
 export default function App() {
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const [init] = useState(initial);
   const saved = init.saved;
 
@@ -359,6 +361,53 @@ export default function App() {
     [showToast]
   );
 
+  // ---- إشعارات العلامات (أندرويد مع Firebase فقط)
+  const pushOn = pushSupported();
+  const [pushPrompt, setPushPrompt] = useState(false);
+  const askedPush = useRef(false);
+  useEffect(() => {
+    if (booting || intro || !student || !pushOn || settings.push !== 'unset' || askedPush.current) return;
+    askedPush.current = true;
+    setPushPrompt(true);
+  }, [booting, intro, !!student, pushOn, settings.push]);
+  // مزامنة الرمز عند الفتح، والاستماع للإشعارات
+  useEffect(() => {
+    if (!pushOn || settings.push !== 'on' || !student) return undefined;
+    let off;
+    let dead = false;
+    syncPush(settings.hideMark);
+    watchPush({
+      // وصل إشعار والتطبيق مفتوح: تأخير عشوائي حتى 20 ثانية يوزّع الحمل على الخادم
+      onReceived: () => {
+        showToast('وصلت علامة جديدة');
+        setTimeout(() => refresh({ silent: true, force: true }), Math.random() * 20000);
+      },
+      // الضغط على الإشعار: نفتح علاماتي ونحدّث فوراً دون فحص البصمة ودون احتساب التهدئة
+      onTap: () => {
+        setTab('grades');
+        refresh({ silent: true, force: true });
+      },
+    }).then((f) => (dead ? f() : (off = f)));
+    return () => {
+      dead = true;
+      off?.();
+    };
+  }, [pushOn, settings.push, settings.hideMark, !!student]);
+  const togglePush = async (on) => {
+    if (!on) {
+      await disablePush();
+      update({ push: 'off' });
+      return;
+    }
+    const r = await enablePush(settings.hideMark);
+    update({ push: r === 'ok' ? 'on' : 'off' });
+    showToast(r === 'ok' ? 'تم تفعيل الإشعارات' : r === 'denied' ? 'فعّل إذن الإشعارات للتطبيق من إعدادات الجهاز' : 'تعذّر تفعيل الإشعارات، حاول لاحقاً');
+  };
+  const hideMark = async (h) => {
+    update({ hideMark: h });
+    if (settings.push === 'on') await enablePush(h);
+  };
+
   // تحديث تلقائي مرة واحدة بعد شاشة البداية (إن كان مفعّلاً وكان الإنترنت متوفراً)
   const started = useRef(false);
   useEffect(() => {
@@ -497,7 +546,11 @@ export default function App() {
 
           <div className="pane" hidden={tab !== 'settings'}>
             <Settings
+              pushSupported={pushOn}
+              onTogglePush={togglePush}
+              onHideMark={hideMark}
               onDeleteAccount={async () => {
+                if (pushOn) await disablePush();
                 try {
                   await releaseDevice();
                 } catch {
@@ -531,6 +584,17 @@ export default function App() {
 
       <ClaimSheet open={!!pending} student={pending?.preview} limit={lock.plan.limit} count={lock.lock.students.length} onConfirm={confirmClaim} onCancel={cancelClaim} />
       <UpdateGate ready={!booting} />
+      <PushPrompt
+        open={pushPrompt}
+        onEnable={() => {
+          setPushPrompt(false);
+          togglePush(true);
+        }}
+        onLater={() => {
+          setPushPrompt(false);
+          update({ push: 'off' });
+        }}
+      />
       <NoticeSheet open={!!notice} title={notice?.title} message={notice?.message} onClose={() => setNotice(null)} />
       <CaptchaSheet
         open={captcha}

@@ -13,7 +13,7 @@ import { dayToDate, groupCode } from '../lib/license.js';
 
 const dstr = (d) => dayToDate(d).toISOString().slice(0, 10).replace(/-/g, '/');
 
-export default function Settings({ fetchedAt, hasSaved, onClearData, onDeleteAccount, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
+export default function Settings({ fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onClearData, onDeleteAccount, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
   const { settings, update } = useSettings();
   const lock = useLock();
   const { plan } = lock;
@@ -47,6 +47,26 @@ export default function Settings({ fetchedAt, hasSaved, onClearData, onDeleteAcc
           />
         </div>
       </section>
+
+      {pushSupported && (
+        <section className="group">
+          <h3>الإشعارات</h3>
+          <div className="row">
+            <div>
+              <b>إشعارات العلامات</b>
+              <small>تنبيه عند نزول علامة جديدة أو تعديل علامة</small>
+            </div>
+            <Switch label="إشعارات العلامات" checked={settings.push === 'on'} onChange={onTogglePush} />
+          </div>
+          <div className="row">
+            <div>
+              <b>إخفاء العلامة في الإشعار</b>
+              <small>يظهر «وصلت علامة جديدة» بدل المادة والعلامة</small>
+            </div>
+            <Switch label="إخفاء العلامة في الإشعار" checked={settings.hideMark} onChange={onHideMark} />
+          </div>
+        </section>
+      )}
 
       <section className="group">
         <h3>للتجربة</h3>
