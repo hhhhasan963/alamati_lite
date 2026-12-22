@@ -22,7 +22,7 @@ import { BoundNotice, SwitchPrompt } from './components/BoundSheets.jsx';
 import UpdateGate from './components/UpdateGate.jsx';
 import NoticeSheet from './components/NoticeSheet.jsx';
 import PushPrompt from './components/PushPrompt.jsx';
-import { disablePush, enablePush, pushSupported, syncPush, watchPush } from './lib/push.js';
+import { disablePush, enablePush, lastPushError, pushSupported, syncPush, watchPush } from './lib/push.js';
 import CaptchaSheet from './components/CaptchaSheet.jsx';
 import { APP_VERSION } from './version.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
@@ -401,7 +401,7 @@ export default function App() {
     }
     const r = await enablePush(settings.hideMark);
     update({ push: r === 'ok' ? 'on' : 'off' });
-    showToast(r === 'ok' ? 'تم تفعيل الإشعارات' : r === 'denied' ? 'فعّل إذن الإشعارات للتطبيق من إعدادات الجهاز' : 'تعذّر تفعيل الإشعارات، حاول لاحقاً');
+    showToast(r === 'ok' ? 'تم تفعيل الإشعارات' : r === 'denied' ? 'فعّل إذن الإشعارات للتطبيق من إعدادات الجهاز' : `تعذّر تفعيل الإشعارات (${lastPushError || 'غير معروف'})`);
   };
   const hideMark = async (h) => {
     update({ hideMark: h });
