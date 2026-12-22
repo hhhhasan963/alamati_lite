@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "77849713474",
+    "project_id": "alamati-lite",
+    "storage_bucket": "alamati-lite.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:77849713474:android:691be2fe48c08b7e6906db",
+        "android_client_info": {
+          "package_name": "com.alamati_lite.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAIn-uuv-tk-_C6TaftOrn2S4tiwEXdbzU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
