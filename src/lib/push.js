@@ -7,8 +7,10 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 export const pushSupported = () => import.meta.env.VITE_PUSH === '1' && Capacitor.isNativePlatform();
 
-let P = null;
-const plugin = async () => (P ??= (await import('@capacitor/push-notifications')).PushNotifications);
+// مهم: كائن الإضافة في Capacitor «thenable» (أي خاصية عليه تبدو دالة، ومنها then)، فإرجاعه مباشرة من دالة async أو الانتظار عليه
+// يعلّق للأبد. لذلك نغلّفه دائماً في كائن عادي { p } ولا نُرجعه ولا نعمل await عليه أبداً.
+let H = null;
+const plugin = async () => (H ??= { p: (await import('@capacitor/push-notifications')).PushNotifications });
 
 const read = () => {
   try {
@@ -28,13 +30,13 @@ let listening = false;
 async function listen() {
   if (listening) return;
   listening = true;
-  const p = await plugin();
+  const { p } = await plugin();
   await p.addListener('registration', (t) => waiting?.resolve(t.value));
   await p.addListener('registrationError', () => waiting?.reject(new Error('registration')));
 }
 
 async function getToken() {
-  const p = await plugin();
+  const { p } = await plugin();
   await listen();
   const got = new Promise((resolve, reject) => {
     waiting = { resolve, reject };
@@ -55,7 +57,7 @@ export async function enablePush(hide) {
   pushStep = step;
   lastPushError = '';
   try {
-    const p = await plugin();
+    const { p } = await plugin();
     step = 'permission';
     pushStep = step;
     let perm = await p.checkPermissions();
@@ -88,7 +90,7 @@ export async function enablePush(hide) {
 // عند فتح التطبيق: يُعاد التسجيل إن تغيّر الرمز أو خيار الإخفاء أو مرّ أسبوع
 export async function syncPush(hide) {
   try {
-    const p = await plugin();
+    const { p } = await plugin();
     const perm = await p.checkPermissions();
     if (perm.receive !== 'granted') return 'denied';
     const s = read();
@@ -105,13 +107,13 @@ export async function disablePush() {
   } catch {}
   write({});
   try {
-    await (await plugin()).unregister();
+    await (await plugin()).p.unregister();
   } catch {}
 }
 
 // onReceived: وصل إشعار والتطبيق مفتوح. onTap: ضغط المستخدم على إشعار
 export async function watchPush({ onReceived, onTap }) {
-  const p = await plugin();
+  const { p } = await plugin();
   const a = await p.addListener('pushNotificationReceived', onReceived);
   const b = await p.addListener('pushNotificationActionPerformed', onTap);
   return () => {
