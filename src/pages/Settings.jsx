@@ -13,12 +13,18 @@ import { dayToDate, groupCode } from '../lib/license.js';
 
 const dstr = (d) => dayToDate(d).toISOString().slice(0, 10).replace(/-/g, '/');
 
-export default function Settings({ fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onClearData, onDeleteAccount, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
+const maskEmail = (e) => {
+  const [u = '', d = ''] = String(e || '').split('@');
+  return `${u.slice(0, 1)}***@${d}`;
+};
+
+export default function Settings({ account = { email: null, anonymous: true }, onLinkEmail, onLoginEmail, onUnlinkEmail, linked, onFinishLink, fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onClearData, onDeleteAccount, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
   const { settings, update } = useSettings();
   const lock = useLock();
   const { plan } = lock;
   const [confirm, setConfirm] = useState(false);
   const [del, setDel] = useState(false);
+  const [unlink, setUnlink] = useState(false);
 
   return (
     <main className="screen">
@@ -47,6 +53,64 @@ export default function Settings({ fetchedAt, hasSaved, pushSupported, onToggleP
           />
         </div>
       </section>
+
+      <section className="group">
+        <h3>حسابك</h3>
+        {account.anonymous ? (
+          <>
+            <button className="row" onClick={onLinkEmail} disabled={!hasSaved}>
+              <div>
+                <b>ربط بريدك (اختياري)</b>
+                <small>{hasSaved ? 'لتستعيد علاماتك على جهاز جديد بتسجيل الدخول' : 'سجّل طالباً أولاً ثم اربط بريدك'}</small>
+              </div>
+            </button>
+            {!hasSaved && (
+              <button className="row" onClick={onLoginEmail}>
+                <div>
+                  <b>لدي حساب بريد</b>
+                  <small>استرجع طالبك المرتبط ببريدك على هذا الجهاز</small>
+                </div>
+              </button>
+            )}
+            <div className="row"><small>التطبيق يعمل كاملاً بلا بريد (حساب زائر).</small></div>
+          </>
+        ) : (
+          <>
+            <div className="row">
+              <div>
+                <b>بريدك</b>
+                <small dir="ltr">{maskEmail(account.email)}</small>
+              </div>
+            </div>
+            {hasSaved && linked === false && (
+              <button className="row" onClick={onFinishLink}>
+                <div>
+                  <b>إكمال الربط</b>
+                  <small>تم توثيق البريد لكن لم يُربط الطالب بعد</small>
+                </div>
+              </button>
+            )}
+            <button className="row danger" onClick={() => setUnlink(true)}>
+              <div>
+                <b>إزالة ربط البريد</b>
+                <small>يبقى الطالب مربوطاً بهذا الجهاز، وتعود زائراً</small>
+              </div>
+            </button>
+          </>
+        )}
+      </section>
+
+      <ConfirmSheet
+        open={unlink}
+        title="إزالة ربط البريد؟"
+        message="لن تستطيع استعادة علاماتك بهذا البريد على جهاز جديد بعد الإزالة. يبقى ارتباط هذا الجهاز بطالبك، ويعمل التطبيق كزائر."
+        confirmLabel="نعم، أزل الربط"
+        onClose={() => setUnlink(false)}
+        onConfirm={() => {
+          setUnlink(false);
+          onUnlinkEmail();
+        }}
+      />
 
       {pushSupported && (
         <section className="group">

@@ -27,11 +27,25 @@ const write = (o) => {
 
 let waiting = null;
 let listening = false;
+
+// تجدد رمز FCM (إعادة تثبيت، مسح بيانات، استعادة جهاز، أو تدوير من Google): نُرسل الجديد للخادم فوراً
+async function onRotate(token) {
+  const s = read();
+  if (!s.token || s.token === token) return;
+  try {
+    const r = await direct('app_register_push', { p_token: token, p_hide: !!s.hide });
+    if (r.status === 'ok') write({ token, hide: !!s.hide, at: Date.now() });
+  } catch {}
+}
+
 async function listen() {
   if (listening) return;
   listening = true;
   const { p } = await plugin();
-  await p.addListener('registration', (t) => waiting?.resolve(t.value));
+  await p.addListener('registration', (t) => {
+    if (waiting) waiting.resolve(t.value);
+    else onRotate(t.value);
+  });
   await p.addListener('registrationError', () => waiting?.reject(new Error('registration')));
 }
 
@@ -39,8 +53,22 @@ async function getToken() {
   const { p } = await plugin();
   await listen();
   const got = new Promise((resolve, reject) => {
-    waiting = { resolve, reject };
-    setTimeout(() => reject(new Error('timeout')), 15000);
+    const timer = setTimeout(() => {
+      waiting = null;
+      reject(new Error('timeout'));
+    }, 15000);
+    waiting = {
+      resolve: (v) => {
+        clearTimeout(timer);
+        waiting = null;
+        resolve(v);
+      },
+      reject: (e) => {
+        clearTimeout(timer);
+        waiting = null;
+        reject(e);
+      },
+    };
   });
   await p.register();
   return got;
@@ -50,6 +78,17 @@ async function getToken() {
 export let lastPushError = '';
 // الخطوة الجارية الآن (للتشخيص عند التعليق)
 export let pushStep = '';
+
+// يسجّل الرمز على الخادم ويحفظ حالته محلياً. يرجع 'ok' | 'error'
+async function sendToken(token, hide) {
+  const r = await direct('app_register_push', { p_token: token, p_hide: !!hide });
+  if (r.status !== 'ok') {
+    lastPushError = 'server status=' + r.status;
+    return 'error';
+  }
+  write({ token, hide: !!hide, at: Date.now() });
+  return 'ok';
+}
 
 // يطلب الإذن ويسجّل الرمز على الخادم. يرجع 'ok' | 'denied' | 'error'
 export async function enablePush(hide) {
@@ -74,28 +113,28 @@ export async function enablePush(hide) {
     const token = await getToken();
     step = 'server';
     pushStep = step;
-    const r = await direct('app_register_push', { p_token: token, p_hide: !!hide });
-    if (r.status !== 'ok') {
-      lastPushError = 'server status=' + r.status;
-      return 'error';
-    }
-    write({ token, hide: !!hide, at: Date.now() });
-    return 'ok';
+    return await sendToken(token, hide);
   } catch (e) {
     lastPushError = `${step}: ${e?.message || e}`;
+    console.warn('push', step, e?.message || e); // للتشخيص فقط: لا يظهر للمستخدم
     return 'error';
   }
 }
 
-// عند فتح التطبيق: يُعاد التسجيل إن تغيّر الرمز أو خيار الإخفاء أو مرّ أسبوع
+// عند فتح التطبيق: نقارن الرمز الحالي بالمحفوظ، ويُعاد التسجيل إن تغيّر الرمز أو خيار الإخفاء أو مرّ أسبوع
 export async function syncPush(hide) {
   try {
     const { p } = await plugin();
     const perm = await p.checkPermissions();
     if (perm.receive !== 'granted') return 'denied';
     const s = read();
-    if (s.token && s.hide === !!hide && Date.now() - s.at < WEEK) return 'fresh';
-    return await enablePush(hide);
+    let token = null;
+    try {
+      token = await getToken(); // الرمز الحالي (محلي سريع، وقد يتجدد دون علمنا)
+    } catch {}
+    if (!token) return s.token && s.hide === !!hide && Date.now() - s.at < WEEK ? 'fresh' : await enablePush(hide);
+    if (s.token === token && s.hide === !!hide && Date.now() - s.at < WEEK) return 'fresh';
+    return await sendToken(token, hide);
   } catch {
     return 'error';
   }

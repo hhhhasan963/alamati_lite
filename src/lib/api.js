@@ -26,7 +26,7 @@ export function toStudent(row, { id, faculty, department }) {
   const list = [...subjects.values()];
   for (const s of list) s.attempts.sort((x, y) => (x.order < y.order ? -1 : x.order > y.order ? 1 : 0));
   list.sort((x, y) => x.year - y.year || x.name.localeCompare(y.name, 'ar'));
-  return { id, name: row.name, faculty, department, year: maxYear ? yearName(maxYear) : '', v: Number.isFinite(row.v) ? row.v : null, subjects: list };
+  return { id, name: row.name, faculty, department, year: maxYear ? yearName(maxYear) : '', v: Number.isFinite(row.v) ? row.v : null, sig: typeof row.sig === 'string' ? row.sig : null, subjects: list };
 }
 
 export class BoundError extends Error {
@@ -50,10 +50,12 @@ export async function claimStudent(id, facultyName, department, departmentId, ca
   throw new BoundError(r.status);
 }
 
-// تحديث العلامات (يتطلب أن يكون الجهاز مرتبطاً بهذا الطالب)
-export async function fetchStudent(id, facultyName, department, departmentId) {
-  const r = await direct('app_marks', { p_department_id: departmentId, p_university_id: Number(id) });
+// تحديث العلامات (يتطلب أن يكون الجهاز مرتبطاً بهذا الطالب). sig: توقيع آخر بيانات محفوظة للطالب.
+// الرد: طالب جديد | { unchanged, v, sig } إن لم تتغير علاماته (رد صغير) | null إن لم يوجد
+export async function fetchStudent(id, facultyName, department, departmentId, sig) {
+  const r = await direct('app_marks_v2', { p_department_id: departmentId, p_university_id: Number(id), ...(sig ? { p_sig: sig } : {}) });
   if (r.status === 'ok') return toStudent(r, { id, faculty: facultyName, department });
+  if (r.status === 'unchanged') return { unchanged: true, v: Number.isFinite(r.v) ? r.v : null, sig: typeof r.sig === 'string' ? r.sig : null };
   if (r.status === 'not_found') return null;
   throw new BoundError(r.status);
 }
@@ -66,3 +68,11 @@ export async function getBinding() {
 
 // فك ربط هذا الجهاز (مؤقت: من الإعدادات)
 export const releaseDevice = () => call('release');
+
+// ---- حساب البريد الاختياري ----
+// ربط حساب البريد بالطالب المربوط بهذا الجهاز. status: ok | anonymous | no_binding | account_other
+export const accountLink = () => direct('app_account_link');
+// جهاز جديد: ربطه بطالب الحساب. status: ok (department_id, university_id, name) | none | bound_other | anonymous
+export const accountRestore = () => direct('app_account_restore');
+// فك ارتباط الحساب بطالبه (لا يمس ربط الجهاز)
+export const accountUnlink = () => direct('app_account_unlink', {}, { plain: true });

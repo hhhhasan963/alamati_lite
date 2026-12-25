@@ -22,7 +22,7 @@ import { BoundNotice, SwitchPrompt } from './components/BoundSheets.jsx';
 import UpdateGate from './components/UpdateGate.jsx';
 import NoticeSheet from './components/NoticeSheet.jsx';
 import PushPrompt from './components/PushPrompt.jsx';
-import { disablePush, enablePush, lastPushError, pushStep, pushSupported, syncPush, watchPush } from './lib/push.js';
+import { disablePush, enablePush, pushStep, pushSupported, syncPush, watchPush } from './lib/push.js';
 import CaptchaSheet from './components/CaptchaSheet.jsx';
 import { APP_VERSION } from './version.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
@@ -30,7 +30,11 @@ import { useOnline } from './hooks/useOnline.js';
 import { useToast } from './hooks/useToast.js';
 import * as gate from './lib/refreshGate.js';
 import { checkStamp } from './lib/stamp.js';
-import { BoundError, LimitError, OfflineError, claimStudent, fetchStudent, getBinding, lookupStudent, releaseDevice } from './lib/api.js';
+import { BoundError, LimitError, OfflineError, accountLink, accountRestore, accountUnlink, claimStudent, fetchStudent, getBinding, lookupStudent, releaseDevice } from './lib/api.js';
+import { errCode, failText } from './lib/errors.js';
+import { createAutoRefresher } from './lib/autoRefresh.js';
+import { newGuestSession, sessionInfo } from './lib/auth.js';
+import EmailSheet from './components/EmailSheet.jsx';
 import { clearCache, loadCache, saveCache } from './lib/cache.js';
 import { handleBack } from './lib/backStack.js';
 import { useSettings } from './lib/SettingsContext.jsx';
@@ -78,6 +82,9 @@ export default function App() {
   const [tick, setTick] = useState(0);
   const [notice, setNotice] = useState(null); // { title, message }
   const [captcha, setCaptcha] = useState(false);
+  const [emailSheet, setEmailSheet] = useState(null); // 'link' | 'login'
+  const [acct, setAcct] = useState(sessionInfo); // { email, anonymous }
+  const [linked, setLinked] = useState(null); // ربط الحساب بالطالب: null غير معروف | true | false
 
   const student = data?.student ?? null;
   // الكليات والأقسام: طلب واحد عند الإقلاع، ويُعاد عند عودة الاتصال
@@ -155,15 +162,18 @@ export default function App() {
   };
   // بحث عن رقم والجهاز مرتبط بغيره: نخبر المستخدم ثم نعيده للرقم المرتبط
   const handleBound = async () => {
+    let err = null;
     try {
       const b = await getBinding();
       if (b) {
         setBoundNotice(b);
         return;
       }
-    } catch {}
+    } catch (e) {
+      err = e;
+    }
     revertSelection();
-    setNotice({ title: 'تعذّر التحقق', message: 'تعذّر التحقق من ارتباط هذا الجهاز. حاول لاحقاً.' });
+    setNotice({ title: 'تعذّر التحقق', message: failText(err, 'تعذّر التحقق من ارتباط هذا الجهاز. حاول لاحقاً') });
   };
 
   // عند فتح التطبيق دون طالب محفوظ: إن كان الجهاز مرتبطاً برقم نعرض الانتقال إليه
@@ -214,7 +224,7 @@ export default function App() {
       } else if (e instanceof BoundError) {
         await handleBound();
       } else {
-        setData({ error: e instanceof OfflineError ? 'offline' : 'error' });
+        setData({ error: e instanceof OfflineError ? 'offline' : 'error', code: errCode(e) });
         setStep('result');
       }
     }
@@ -239,7 +249,7 @@ export default function App() {
         return;
       }
       if (r instanceof Error) {
-        setData({ error: r instanceof OfflineError ? 'offline' : 'error' });
+        setData({ error: r instanceof OfflineError ? 'offline' : 'error', code: errCode(r) });
         setStep('result');
         return;
       }
@@ -309,6 +319,11 @@ export default function App() {
   const busy = useRef(false);
   const dataRef = useRef(data);
   dataRef.current = data;
+  // جلب تلقائي بعد إشعار: يُجمَّع (مؤقت واحد وجلب إضافي واحد على الأكثر). انظر lib/autoRefresh.js
+  const refreshRef = useRef(null);
+  const autoRef = useRef(null);
+  autoRef.current ??= createAutoRefresher({ isBusy: () => busy.current, run: () => refreshRef.current({ silent: true, force: true }) });
+  const scheduleAuto = useCallback((ms) => autoRef.current.schedule(ms), []);
   // manual: تحديث يدوي (السحب أو الزر) يخضع للتهدئة. silent: بلا رسالة نجاح. force: بلا فحص البصمة ولا تهدئة (من إشعار)
   const refresh = useCallback(
     async ({ silent = false, manual = false, force = false } = {}) => {
@@ -329,7 +344,7 @@ export default function App() {
         if (!force && old && old.v != null) {
           const v = await checkStamp(deptId);
           if (v !== null && v <= old.v) {
-            // لا علامات جديدة: لا استدعاء للخادم
+            // لا علامات جديدة في القسم: لا استدعاء للخادم
             const d = { student: old, fetchedAt: Date.now() };
             setData(d);
             saveCache({ studentId: s.studentId, student: old, fetchedAt: d.fetchedAt });
@@ -338,12 +353,23 @@ export default function App() {
             return;
           }
         }
-        const r = await fetchStudent(s.studentId, s.faculty.name, s.department, deptId);
+        const r = await fetchStudent(s.studentId, s.faculty.name, s.department, deptId, old?.sig);
+        if (r?.unchanged) {
+          // تغيّرت بصمة القسم لكن علامات هذا الطالب لم تتغير (الخادم ردّ ردّاً صغيراً): محاولة عقيمة تُصعّد التهدئة اليدوية
+          const next = old ? { ...old, v: r.v ?? old.v, sig: r.sig ?? old.sig } : old;
+          const d = { student: next, fetchedAt: Date.now() };
+          setData(d);
+          if (next) saveCache({ studentId: s.studentId, student: next, fetchedAt: d.fetchedAt });
+          if (manual) gate.fruitless();
+          if (!silent) showToast('لا توجد علامات جديدة');
+          return;
+        }
         const d = { student: r, fetchedAt: Date.now() };
         setData(d);
         if (r) saveCache({ studentId: s.studentId, student: r, fetchedAt: d.fetchedAt });
         else clearCache();
-        if (r && old && r.v != null && r.v === old.v) {
+        // رد كامل بلا توقيع سابق ولا تغيّر في إصدار القسم (أول جلب بعد الربط): عقيم أيضاً
+        if (r && old && !old.sig && r.v != null && r.v === old.v) {
           if (manual) gate.fruitless();
         } else gate.reset();
         if (!silent) showToast('تم التحديث');
@@ -352,14 +378,17 @@ export default function App() {
           restart();
           showToast('هذا الجهاز لم يعد مرتبطاً بالطالب');
         } else if (e instanceof LimitError) showToast(limitText(e));
-        else showToast(e instanceof OfflineError ? 'لا يوجد اتصال — يعرض آخر نسخة محفوظة' : 'تعذّر التحديث');
+        else showToast(e instanceof OfflineError ? 'لا يوجد اتصال — يعرض آخر نسخة محفوظة' : failText(e, 'تعذّر التحديث'));
       } finally {
         busy.current = false;
         setRefreshing(false);
+        autoRef.current.done();
       }
     },
     [showToast]
   );
+  refreshRef.current = refresh;
+  useEffect(() => () => autoRef.current.cancel(), []);
 
   // ---- إشعارات العلامات (أندرويد مع Firebase فقط)
   const pushOn = pushSupported();
@@ -380,12 +409,12 @@ export default function App() {
       // وصل إشعار والتطبيق مفتوح: تأخير عشوائي حتى 20 ثانية يوزّع الحمل على الخادم
       onReceived: () => {
         showToast('وصلت علامة جديدة');
-        setTimeout(() => refresh({ silent: true, force: true }), Math.random() * 20000);
+        scheduleAuto(Math.random() * 20000);
       },
       // الضغط على الإشعار: نفتح علاماتي ونحدّث فوراً دون فحص البصمة ودون احتساب التهدئة
       onTap: () => {
         setTab('grades');
-        refresh({ silent: true, force: true });
+        scheduleAuto(0);
       },
     }).then((f) => (dead ? f() : (off = f)));
     return () => {
@@ -403,16 +432,81 @@ export default function App() {
     const r = await Promise.race([enablePush(settings.hideMark), new Promise((res) => setTimeout(() => res('hang'), 25000))]);
     if (r === 'hang') {
       update({ push: 'off' });
-      showToast(`تعذّر التفعيل: توقّف عند ${pushStep}`);
+      showToast(`تعذّر تفعيل الإشعارات، حاول لاحقاً (رمز: ${pushStep || 'غير معروف'})`);
       return;
     }
     update({ push: r === 'ok' ? 'on' : 'off' });
-    showToast(r === 'ok' ? 'تم تفعيل الإشعارات' : r === 'denied' ? 'فعّل إذن الإشعارات للتطبيق من إعدادات الجهاز' : `تعذّر تفعيل الإشعارات (${lastPushError || 'غير معروف'})`);
+    showToast(r === 'ok' ? 'تم تفعيل الإشعارات' : r === 'denied' ? 'فعّل إذن الإشعارات للتطبيق من إعدادات الجهاز' : `تعذّر تفعيل الإشعارات، حاول لاحقاً (رمز: ${pushStep || 'غير معروف'})`);
   };
   const hideMark = async (h) => {
     update({ hideMark: h });
     if (settings.push === 'on') await enablePush(h);
   };
+
+  // ---- حساب البريد الاختياري (زائر بلا بريد يعمل كاملاً)
+  const errMsg = (e, base) => (e instanceof OfflineError ? 'لا يوجد اتصال' : e instanceof LimitError ? limitText(e) : failText(e, base));
+  // بعد توثيق البريد: نربطه بالطالب المربوط بهذا الجهاز
+  const linkedOnce = useRef(false);
+  const onEmailLinked = async () => {
+    setEmailSheet(null);
+    setAcct(sessionInfo());
+    linkedOnce.current = true;
+    try {
+      const r = await accountLink();
+      setLinked(r.status === 'ok');
+      if (r.status === 'ok') showToast('تم ربط بريدك. تستطيع استعادة علاماتك على أي جهاز');
+      else if (r.status === 'account_other') setNotice({ title: 'البريد مرتبط بطالب آخر', message: 'هذا البريد مرتبط بطالب آخر. اختر «لدي حساب بريد» على الشاشة الأولى لاستعادته.' });
+      else showToast('تم توثيق البريد. اربطه بطالبك من الإعدادات بعد تسجيل الطالب');
+    } catch (e) {
+      setLinked(false);
+      showToast(errMsg(e, 'تم توثيق البريد لكن تعذّر ربطه بالطالب، سيُعاد تلقائياً'));
+    }
+  };
+  // جهاز جديد بحساب موجود: نستعيد طالب الحساب على هذا الجهاز
+  const backToGuest = async () => {
+    await newGuestSession();
+    setAcct(sessionInfo());
+    setLinked(null);
+  };
+  const onEmailLogin = async () => {
+    setEmailSheet(null);
+    setAcct(sessionInfo());
+    try {
+      const r = await accountRestore();
+      if (r.status !== 'ok') await backToGuest();
+      if (r.status === 'ok') {
+        setLinked(true);
+        showToast('تم استرجاع طالبك');
+        await restoreBound({ departmentId: r.department_id, universityId: String(r.university_id), name: r.name });
+      } else if (r.status === 'none') setNotice({ title: 'لا يوجد طالب مرتبط', message: 'هذا البريد غير مرتبط بأي طالب. سجّل طالباً ثم اربط بريدك من الإعدادات.' });
+      else if (r.status === 'bound_other') setNotice({ title: 'الجهاز مرتبط بطالب آخر', message: 'هذا الجهاز مرتبط بطالب آخر، فلا يمكن استرجاع طالب البريد عليه.' });
+      else showToast('تعذّر استرجاع الطالب، حاول لاحقاً');
+    } catch (e) {
+      await backToGuest();
+      showToast(errMsg(e, 'تعذّر استرجاع الطالب'));
+    }
+  };
+  const onUnlinkEmail = async () => {
+    try {
+      await accountUnlink();
+    } catch (e) {
+      showToast(errMsg(e, 'تعذّرت إزالة الربط'));
+      return;
+    }
+    await backToGuest();
+    showToast('أُزيل ربط البريد. يبقى التطبيق يعمل كزائر');
+  };
+  // حساب بريد دائم وطالب مسجَّل: نتأكد بصمت أن الحساب مربوط (يعيد المحاولة إن فشل الربط سابقاً)
+  useEffect(() => {
+    if (acct.anonymous || !student || linkedOnce.current || !online) return;
+    linkedOnce.current = true;
+    accountLink()
+      .then((r) => setLinked(r.status === 'ok'))
+      .catch(() => {
+        linkedOnce.current = false;
+        setLinked(false);
+      });
+  }, [acct.anonymous, !!student, online]);
 
   // تحديث تلقائي مرة واحدة بعد شاشة البداية (إن كان مفعّلاً وكان الإنترنت متوفراً)
   const started = useRef(false);
@@ -465,6 +559,7 @@ export default function App() {
             {step === 'faculty' && (
               <Faculty
                 active={homeOn}
+                onHaveAccount={() => setEmailSheet('login')}
                 onPick={(name) => {
                   setFaculty(FACULTIES.find((f) => f.name === name));
                   setStep('department');
@@ -506,6 +601,7 @@ export default function App() {
                 <NotFound
                   active={homeOn}
                   kind={data?.error}
+                  code={data?.code}
                   faculty={faculty}
                   department={department}
                   studentId={studentId}
@@ -552,17 +648,26 @@ export default function App() {
 
           <div className="pane" hidden={tab !== 'settings'}>
             <Settings
+              account={acct}
+              linked={linked}
+              onFinishLink={onEmailLinked}
+              onLinkEmail={() => setEmailSheet('link')}
+              onLoginEmail={() => setEmailSheet('login')}
+              onUnlinkEmail={onUnlinkEmail}
               pushSupported={pushOn}
               onTogglePush={togglePush}
               onHideMark={hideMark}
               onDeleteAccount={async () => {
                 if (pushOn) await disablePush();
+                const hadEmail = !sessionInfo().anonymous;
                 try {
+                  if (hadEmail) await accountUnlink();
                   await releaseDevice();
-                } catch {
-                  showToast('تعذّر فك الربط، تأكد من الاتصال');
+                } catch (e) {
+                  showToast(failText(e, 'تعذّر فك الربط، تأكد من الاتصال'));
                   return;
                 }
+                if (hadEmail) await backToGuest();
                 await lock.reset();
                 restart();
                 showToast('تم حذف الحساب');
@@ -601,6 +706,7 @@ export default function App() {
           update({ push: 'off' });
         }}
       />
+      <EmailSheet open={!!emailSheet} mode={emailSheet} onClose={() => setEmailSheet(null)} onLinked={onEmailLinked} onLoggedIn={onEmailLogin} />
       <NoticeSheet open={!!notice} title={notice?.title} message={notice?.message} onClose={() => setNotice(null)} />
       <CaptchaSheet
         open={captcha}

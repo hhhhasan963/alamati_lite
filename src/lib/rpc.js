@@ -1,17 +1,13 @@
 import { SUPABASE_URL, SUPABASE_KEY } from '../data/config.js';
 import { getToken } from './auth.js';
+import { OfflineError, isNetworkFailure } from './errors.js';
 import { loadDeviceCode } from './deviceLock.js';
 import { versionCode } from './versionCode.js';
 
+export { OfflineError };
+
 let device = null;
 export const getDevice = () => (device ??= loadDeviceCode().then((d) => d.code));
-
-export class OfflineError extends Error {
-  constructor() {
-    super('offline');
-    this.name = 'OfflineError';
-  }
-}
 
 // قيود الخادم: wait (انتظار) | captcha_required | blocked_version
 export class LimitError extends Error {
@@ -23,17 +19,31 @@ export class LimitError extends Error {
   }
 }
 
+const offlineNow = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
 async function send(url, headers, body) {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new OfflineError();
+  if (offlineNow()) throw new OfflineError();
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 15000);
   try {
     return await fetch(url, { method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: abort.signal });
   } catch (e) {
-    if (e instanceof TypeError || e.name === 'AbortError') throw new OfflineError();
+    if (isNetworkFailure(e)) throw new OfflineError();
     throw e;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+// الجلسة تحتاج الشبكة أحياناً (تجديد أو حساب جديد): انقطاعها يعني «لا اتصال» لا خطأً عاماً.
+// renew=true بعد 401: تجديد الجلسة (لا هوية جديدة إلا عند رفض صريح للتجديد)
+async function session(renew = false) {
+  if (offlineNow()) throw new OfflineError();
+  try {
+    return await getToken(renew);
+  } catch (e) {
+    if (isNetworkFailure(e)) throw new OfflineError();
+    throw e;
   }
 }
 
@@ -44,23 +54,20 @@ export async function rpc(name, params = {}) {
   return res.json();
 }
 
-// استدعاء مباشر لدالة في قاعدة البيانات (للمستخدم المجهول فقط): تحديث العلامات والربط المعروف
-export async function direct(fn, args = {}) {
+// استدعاء مباشر لدالة في قاعدة البيانات بجلسة المستخدم: تحديث العلامات والربط المعروف وحساب البريد.
+// opts.plain: بلا وسيطي الجهاز والإصدار (دوال لا تأخذهما)
+export async function direct(fn, args = {}, opts = {}) {
   const url = `${SUPABASE_URL}/rest/v1/rpc/${fn}`;
-  const body = { p_device: await getDevice(), p_ver: versionCode(), ...args };
-  let res;
-  for (let tries = 0; tries < 2; tries += 1) {
-    const token = await getToken(tries > 0);
-    res = await send(url, { Authorization: `Bearer ${token}` }, body);
-    if (res.status !== 401 && res.status !== 403) break;
-  }
+  const body = opts.plain ? args : { p_device: await getDevice(), p_ver: versionCode(), ...args };
+  let res = await send(url, { Authorization: `Bearer ${await session()}` }, body);
+  if (res.status === 401) res = await send(url, { Authorization: `Bearer ${await session(true)}` }, body); // 403 لا يُعاد: طلب بلا جلسة صالحة
   if (!res.ok) throw new Error('server ' + res.status);
   const r = await res.json();
   if (r.status === 'wait' || r.status === 'blocked_version') throw new LimitError(r.status, r);
   return r;
 }
 
-// البوابة الوحيدة: Edge Function باسم api. action=catalog لا تحتاج جلسة
+// البوابة: Edge Function باسم api للمستخدم الجديد (بحث وربط وتحقق). action=catalog لا تحتاج جلسة
 export async function call(action, params = {}) {
   const base = { action, ver: versionCode(), ...params };
   const url = `${SUPABASE_URL}/functions/v1/api`;
@@ -70,12 +77,8 @@ export async function call(action, params = {}) {
     return r.json();
   }
   base.device = await getDevice();
-  let res;
-  for (let tries = 0; tries < 2; tries += 1) {
-    const token = await getToken(tries > 0);
-    res = await send(url, { Authorization: `Bearer ${token}` }, base);
-    if (res.status !== 401) break;
-  }
+  let res = await send(url, { Authorization: `Bearer ${await session()}` }, base);
+  if (res.status === 401) res = await send(url, { Authorization: `Bearer ${await session(true)}` }, base);
   if (!res.ok) throw new Error('server ' + res.status);
   const r = await res.json();
   if (r.status === 'wait' || r.status === 'captcha_required' || r.status === 'blocked_version') throw new LimitError(r.status, r);

@@ -1,6 +1,7 @@
 // الكليات وأقسامها تُقرأ من قاعدة البيانات (طلب واحد)، وتُحفظ نسخة منها على الجهاز
 import { useSyncExternalStore } from 'react';
 import { call } from '../lib/rpc.js';
+import { errCode } from '../lib/errors.js';
 
 const KEY = 'alamati-lite.catalog.v1';
 
@@ -13,13 +14,13 @@ const toFaculty = (f) => ({
   deptIds: Object.fromEntries(f.departments.map((d) => [d.name, d.id])),
 });
 
-let state = { list: [], status: 'loading' };
+let state = { list: [], status: 'loading', code: '' };
 const listeners = new Set();
 let pending = null;
 
-function set(list, status) {
+function set(list, status, code = '') {
   FACULTIES.splice(0, FACULTIES.length, ...list);
-  state = { list, status };
+  state = { list, status, code };
   listeners.forEach((l) => l());
 }
 
@@ -49,8 +50,8 @@ export function loadCatalog() {
         localStorage.setItem(KEY, JSON.stringify(rows));
       } catch {}
       set(rows.map(toFaculty), 'ready');
-    } catch {
-      if (!state.list.length) set([], 'error');
+    } catch (e) {
+      if (!state.list.length) set([], 'error', errCode(e));
     } finally {
       pending = null;
     }
