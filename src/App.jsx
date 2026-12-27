@@ -84,7 +84,7 @@ export default function App() {
   const [captcha, setCaptcha] = useState(false);
   const [emailSheet, setEmailSheet] = useState(null); // 'link' | 'login'
   const [acct, setAcct] = useState(sessionInfo); // { email, anonymous }
-  const [linked, setLinked] = useState(null); // ربط الحساب بالطالب: null غير معروف | true | false
+  const [linked, setLinked] = useState(null); // ربط الحساب بالطالب: null غير معروف | true | false (لم يُربط بعد) | 'other' (البريد مرتبط بطالب آخر)
 
   const student = data?.student ?? null;
   // الكليات والأقسام: طلب واحد عند الإقلاع، ويُعاد عند عودة الاتصال
@@ -444,6 +444,8 @@ export default function App() {
   };
 
   // ---- حساب البريد الاختياري (زائر بلا بريد يعمل كاملاً)
+  // نتيجة accountLink ← حالة العرض: ok مربوط، account_other طالب آخر (لا يُكمَل بإعادة المحاولة)، وغير ذلك لم يُربط بعد
+  const linkState = (r) => (r.status === 'ok' ? true : r.status === 'account_other' ? 'other' : false);
   const errMsg = (e, base) => (e instanceof OfflineError ? 'لا يوجد اتصال' : e instanceof LimitError ? limitText(e) : failText(e, base));
   // بعد توثيق البريد: نربطه بالطالب المربوط بهذا الجهاز
   const linkedOnce = useRef(false);
@@ -453,9 +455,9 @@ export default function App() {
     linkedOnce.current = true;
     try {
       const r = await accountLink();
-      setLinked(r.status === 'ok');
+      setLinked(linkState(r));
       if (r.status === 'ok') showToast('تم ربط بريدك. تستطيع استعادة علاماتك على أي جهاز');
-      else if (r.status === 'account_other') setNotice({ title: 'البريد مرتبط بطالب آخر', message: 'هذا البريد مرتبط بطالب آخر. اختر «لدي حساب بريد» على الشاشة الأولى لاستعادته.' });
+      else if (r.status === 'account_other') setNotice({ title: 'البريد مرتبط بطالب آخر', message: 'هذا البريد مرتبط بطالب آخر غير طالب هذا الجهاز. من الإعدادات تستطيع استبداله بطالب هذا الجهاز، أو استرجع الطالب الأول على جهاز جديد بـ «لدي حساب بريد».' });
       else showToast('تم توثيق البريد. اربطه بطالبك من الإعدادات بعد تسجيل الطالب');
     } catch (e) {
       setLinked(false);
@@ -496,12 +498,29 @@ export default function App() {
     await backToGuest();
     showToast('أُزيل ربط البريد. يبقى التطبيق يعمل كزائر');
   };
+  // البريد مرتبط بطالب آخر: نفك ارتباطه ثم نربطه بطالب هذا الجهاز (بعد تأكيد المستخدم في الإعدادات)
+  const onReplaceLink = async () => {
+    try {
+      await accountUnlink();
+    } catch (e) {
+      showToast(errMsg(e, 'تعذّر استبدال الطالب'));
+      return;
+    }
+    setLinked(false); // الارتباط السابق أُزيل. إن فشل الربط الجديد يبقى «إكمال الربط» متاحاً
+    try {
+      const r = await accountLink();
+      setLinked(linkState(r));
+      showToast(r.status === 'ok' ? 'رُبط بريدك بطالب هذا الجهاز' : 'أُزيل الارتباط السابق. اضغط «إكمال الربط» لإتمام الربط');
+    } catch (e) {
+      showToast(errMsg(e, 'أُزيل الارتباط السابق لكن تعذّر الربط الجديد. اضغط «إكمال الربط»'));
+    }
+  };
   // حساب بريد دائم وطالب مسجَّل: نتأكد بصمت أن الحساب مربوط (يعيد المحاولة إن فشل الربط سابقاً)
   useEffect(() => {
     if (acct.anonymous || !student || linkedOnce.current || !online) return;
     linkedOnce.current = true;
     accountLink()
-      .then((r) => setLinked(r.status === 'ok'))
+      .then((r) => setLinked(linkState(r)))
       .catch(() => {
         linkedOnce.current = false;
         setLinked(false);
@@ -651,6 +670,7 @@ export default function App() {
               account={acct}
               linked={linked}
               onFinishLink={onEmailLinked}
+              onReplaceLink={onReplaceLink}
               onLinkEmail={() => setEmailSheet('link')}
               onLoginEmail={() => setEmailSheet('login')}
               onUnlinkEmail={onUnlinkEmail}

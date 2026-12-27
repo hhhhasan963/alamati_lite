@@ -67,6 +67,9 @@ export async function direct(fn, args = {}, opts = {}) {
   return r;
 }
 
+// تجديد الجلسة الحالية دون هوية جديدة (بعد تغيّر حالة الحساب مثلاً)
+export const renewSession = () => session(true);
+
 // البوابة: Edge Function باسم api للمستخدم الجديد (بحث وربط وتحقق). action=catalog لا تحتاج جلسة
 export async function call(action, params = {}) {
   const base = { action, ver: versionCode(), ...params };

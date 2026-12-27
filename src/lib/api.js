@@ -1,4 +1,4 @@
-import { call, direct } from './rpc.js';
+import { call, direct, renewSession } from './rpc.js';
 
 export { LimitError, OfflineError } from './rpc.js';
 
@@ -71,7 +71,13 @@ export const releaseDevice = () => call('release');
 
 // ---- حساب البريد الاختياري ----
 // ربط حساب البريد بالطالب المربوط بهذا الجهاز. status: ok | anonymous | no_binding | account_other
-export const accountLink = () => direct('app_account_link');
+export async function accountLink() {
+  const r = await direct('app_account_link');
+  if (r.status !== 'anonymous') return r;
+  // مطالبة is_anonymous في التوكن قد لا تتحدّث فوراً بعد التوثيق: نجدّد الجلسة ونعيد المحاولة مرة واحدة
+  await renewSession();
+  return direct('app_account_link');
+}
 // جهاز جديد: ربطه بطالب الحساب. status: ok (department_id, university_id, name) | none | bound_other | anonymous
 export const accountRestore = () => direct('app_account_restore');
 // فك ارتباط الحساب بطالبه (لا يمس ربط الجهاز)

@@ -18,13 +18,14 @@ const maskEmail = (e) => {
   return `${u.slice(0, 1)}***@${d}`;
 };
 
-export default function Settings({ account = { email: null, anonymous: true }, onLinkEmail, onLoginEmail, onUnlinkEmail, linked, onFinishLink, fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onClearData, onDeleteAccount, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
+export default function Settings({ account = { email: null, anonymous: true }, onLinkEmail, onLoginEmail, onUnlinkEmail, linked, onFinishLink, onReplaceLink, fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onClearData, onDeleteAccount, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
   const { settings, update } = useSettings();
   const lock = useLock();
   const { plan } = lock;
   const [confirm, setConfirm] = useState(false);
   const [del, setDel] = useState(false);
   const [unlink, setUnlink] = useState(false);
+  const [replace, setReplace] = useState(false);
 
   return (
     <main className="screen">
@@ -90,6 +91,14 @@ export default function Settings({ account = { email: null, anonymous: true }, o
                 </div>
               </button>
             )}
+            {hasSaved && linked === 'other' && (
+              <button className="row" onClick={() => setReplace(true)}>
+                <div>
+                  <b>البريد مرتبط بطالب آخر</b>
+                  <small>اضغط لاستبداله بطالب هذا الجهاز</small>
+                </div>
+              </button>
+            )}
             <button className="row danger" onClick={() => setUnlink(true)}>
               <div>
                 <b>إزالة ربط البريد</b>
@@ -99,6 +108,18 @@ export default function Settings({ account = { email: null, anonymous: true }, o
           </>
         )}
       </section>
+
+      <ConfirmSheet
+        open={replace}
+        title="استبدال الطالب المرتبط بالبريد؟"
+        message="سيُربط بريدك بطالب هذا الجهاز بدل الطالب المرتبط به الآن. لن تستطيع بعدها استعادة الطالب الأول بهذا البريد إلا بربطه من جديد."
+        confirmLabel="نعم، استبدله"
+        onClose={() => setReplace(false)}
+        onConfirm={() => {
+          setReplace(false);
+          onReplaceLink();
+        }}
+      />
 
       <ConfirmSheet
         open={unlink}
