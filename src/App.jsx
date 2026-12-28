@@ -615,7 +615,7 @@ export default function App() {
             {step === 'searching' && <Searching onBack={goHome} active={homeOn} faculty={faculty} department={department} />}
             {step === 'result' &&
               (student ? (
-                <Home student={student} active={homeOn} onOpenGrades={() => go('grades')} />
+                <Home student={student} fetchedAt={data?.fetchedAt} active={homeOn} onOpenGrades={() => go('grades')} />
               ) : (
                 <NotFound
                   active={homeOn}

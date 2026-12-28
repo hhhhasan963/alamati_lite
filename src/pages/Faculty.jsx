@@ -2,7 +2,6 @@ import WelcomeHero from '../components/WelcomeHero.jsx';
 import OptionList from '../components/OptionList.jsx';
 import FacultyIcon from '../components/FacultyIcon.jsx';
 import { loadCatalog, useCatalog } from '../data/faculties.js';
-import { APP_VERSION } from '../version.js';
 
 // الشاشة الأولى: هيرو الترحيب (الشعار ينتقل إلى الشريط عند التمرير) + اختيار الكلية
 export default function Faculty({ onPick, onHaveAccount, active }) {
@@ -21,7 +20,6 @@ export default function Faculty({ onPick, onHaveAccount, active }) {
         </div>
       )}
       {onHaveAccount && <button className="linkbtn" onClick={onHaveAccount}>لدي حساب بريد</button>}
-      <small className="ver">الإصدار <bdi dir="ltr">{APP_VERSION}</bdi></small>
     </main>
   );
 }
