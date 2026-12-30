@@ -90,6 +90,25 @@ async function sendToken(token, hide) {
   return 'ok';
 }
 
+// قنوات أندرويد: المعرّفات يستعملها الخادم في channel_id. الإنشاء آمن إن كانت موجودة
+const CHANNELS = [
+  { id: 'marks', name: 'العلامات', description: 'إشعارات العلامات الجديدة', importance: 4 },
+  { id: 'exam', name: 'الامتحانات', importance: 4 },
+  { id: 'announcement', name: 'الإعلانات', importance: 3 },
+  { id: 'update', name: 'التحديثات', importance: 2 },
+  { id: 'general', name: 'عام', importance: 3 },
+];
+
+export async function ensureChannels() {
+  if (!pushSupported() || Capacitor.getPlatform() !== 'android') return;
+  const { p } = await plugin();
+  for (const c of CHANNELS) {
+    try {
+      await p.createChannel({ ...c, visibility: 1, vibration: true });
+    } catch {}
+  }
+}
+
 // يطلب الإذن ويسجّل الرمز على الخادم. يرجع 'ok' | 'denied' | 'error'
 export async function enablePush(hide) {
   let step = 'plugin';
@@ -105,9 +124,7 @@ export async function enablePush(hide) {
       lastPushError = 'permission=' + perm.receive;
       return 'denied';
     }
-    try {
-      await p.createChannel({ id: 'marks', name: 'العلامات', description: 'إشعارات العلامات الجديدة', importance: 4, visibility: 1 });
-    } catch {}
+    await ensureChannels();
     step = 'fcm-token';
     pushStep = step;
     const token = await getToken();

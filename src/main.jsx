@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import './styles/base.css';
+import './styles/inbox.css';
 import { initNative } from './lib/native.js';
 import { applySettings, loadSettings } from './lib/settings.js';
 import { SettingsProvider } from './lib/SettingsContext.jsx';

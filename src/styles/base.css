@@ -189,6 +189,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .student h2{margin:0 0 2px;font-size:1.1rem}
 .student p{margin:0;font-size:.85rem;opacity:.92;line-height:1.7;overflow-wrap:anywhere}
 .student>div:last-child{min-width:0}
+.greeting{margin:4px 4px 14px}
+.greeting h2{margin:0;font-size:1.3rem;color:var(--ink)}
+.greeting p{margin:0;font-size:.85rem;color:var(--muted)}
 .student.big{padding:18px}
 .student.big .avatar{width:68px;height:68px;font-size:1.9rem}
 .student.big h2{font-size:1.25rem}
@@ -523,9 +526,3 @@ button.course.t-fail{background:var(--failtint)}
 .mailinput:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px #0aa0e033}
 .mailinput.code{height:60px;font-size:1.4rem;letter-spacing:6px;text-align:center}
 .linkbtn{justify-self:center;margin:2px auto 0;padding:8px 14px;border:0;background:transparent;color:var(--accent);font-size:.95rem;font-weight:700;text-decoration:underline;text-underline-offset:4px}
-
-.hstats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.hstat{display:grid;gap:2px;justify-items:center;padding:12px 6px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-align:center}
-.hstat b{font-size:1.35rem;color:var(--brand);line-height:1.4}
-.hstat span{font-size:.78rem;color:var(--muted)}
-.hstat.bad b{color:var(--danger)}

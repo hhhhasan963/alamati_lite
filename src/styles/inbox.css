@@ -1,0 +1,13 @@
+.nbx-card{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.nbx-card.unread{border:2px solid var(--accent)}
+.nbx-card h3{margin:2px 0;font-size:1rem}
+.nbx-card p{margin:0;font-size:.9rem;overflow-wrap:anywhere;white-space:pre-line}
+.nbx-card small,.nbx-note{color:var(--muted);font-size:.8rem}
+.nbx-opt{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.nbx-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.nbx-row>button{width:auto;flex:1;margin:0;min-height:44px}
+.nbx-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.nbx-chips button{font:inherit;font-size:.85rem;min-height:44px;padding:0 12px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.nbx-chips button[aria-pressed=true]{background:var(--brand);color:#fff}
+.hchip .nbx-badge{position:absolute;top:-4px;left:-4px;background:var(--danger);color:#fff;border-radius:10px;font-size:11px;padding:0 5px}
+.hchip.bell{position:relative}

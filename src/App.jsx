@@ -22,9 +22,15 @@ import { BoundNotice, SwitchPrompt } from './components/BoundSheets.jsx';
 import UpdateGate from './components/UpdateGate.jsx';
 import NoticeSheet from './components/NoticeSheet.jsx';
 import PushPrompt from './components/PushPrompt.jsx';
-import { disablePush, enablePush, pushStep, pushSupported, syncPush, watchPush } from './lib/push.js';
+import { disablePush, enablePush, ensureChannels, pushStep, pushSupported, syncPush, watchPush } from './lib/push.js';
 import CaptchaSheet from './components/CaptchaSheet.jsx';
 import { APP_VERSION } from './version.js';
+import { isMessage, openPushUrl } from './lib/pushData.js';
+import { maybePing } from './lib/ping.js';
+import { INBOX_ENABLED } from './lib/inboxApi.js';
+import { loadInbox, startInbox } from './lib/inbox.js';
+import Inbox from './pages/Inbox.jsx';
+import NotifSettings from './pages/NotifSettings.jsx';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
 import { useOnline } from './hooks/useOnline.js';
 import { useToast } from './hooks/useToast.js';
@@ -399,6 +405,31 @@ export default function App() {
     askedPush.current = true;
     setPushPrompt(true);
   }, [booting, intro, !!student, pushOn, settings.push]);
+  // قنوات الإشعارات عند كل فتح (لا تحتاج إذناً)
+  useEffect(() => {
+    ensureChannels().catch(() => {});
+  }, []);
+
+  // تسجيل إصدار الجهاز عند الفتح وعند العودة من الخلفية (كل 6 ساعات على الأكثر)
+  useEffect(() => {
+    if (booting || intro || !student || !online) return undefined;
+    maybePing();
+    const onVis = () => document.visibilityState === 'visible' && maybePing();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [booting, intro, !!student, online]);
+
+  // صندوق الإشعارات: عند تحديد الطالب وعند العودة للتطبيق
+  const owner = student ? `${faculty?.id}:${department}:${student.id}` : null;
+  const openInbox = INBOX_ENABLED && owner ? () => setTab('inbox') : undefined;
+  useEffect(() => {
+    if (!owner) return undefined;
+    startInbox(owner);
+    const onVis = () => document.visibilityState === 'visible' && loadInbox();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [owner]);
+
   // مزامنة الرمز عند الفتح، والاستماع للإشعارات
   useEffect(() => {
     if (!pushOn || settings.push !== 'on' || !student) return undefined;
@@ -407,12 +438,20 @@ export default function App() {
     syncPush(settings.hideMark);
     watchPush({
       // وصل إشعار والتطبيق مفتوح: تأخير عشوائي حتى 20 ثانية يوزّع الحمل على الخادم
-      onReceived: () => {
+      onReceived: (n) => {
+        loadInbox();
+        if (isMessage(n?.data)) return showToast(n.title || 'وصلت رسالة جديدة');
         showToast('وصلت علامة جديدة');
         scheduleAuto(Math.random() * 20000);
       },
       // الضغط على الإشعار: نفتح علاماتي ونحدّث فوراً دون فحص البصمة ودون احتساب التهدئة
-      onTap: () => {
+      onTap: (e) => {
+        const data = e?.notification?.data;
+        openPushUrl(data?.url);
+        if (isMessage(data)) {
+          if (INBOX_ENABLED) setTab('inbox');
+          return;
+        }
         setTab('grades');
         scheduleAuto(0);
       },
@@ -548,6 +587,14 @@ export default function App() {
       const s = state.current;
       if (s.booting) return true;
       if (handleBack()) return true;
+      if (s.tab === 'notifset') {
+        s.setTab('inbox');
+        return true;
+      }
+      if (s.tab === 'inbox') {
+        s.setTab('home');
+        return true;
+      }
       if (s.tab === 'privacy') {
         s.setTab('settings');
         return true;
@@ -615,7 +662,7 @@ export default function App() {
             {step === 'searching' && <Searching onBack={goHome} active={homeOn} faculty={faculty} department={department} />}
             {step === 'result' &&
               (student ? (
-                <Home student={student} fetchedAt={data?.fetchedAt} active={homeOn} onOpenGrades={() => go('grades')} />
+                <Home student={student} active={homeOn} onInbox={openInbox} onOpenGrades={() => go('grades')} />
               ) : (
                 <NotFound
                   active={homeOn}
@@ -657,6 +704,7 @@ export default function App() {
               student={student}
               fetchedAt={data?.fetchedAt}
               onOpenGrades={() => go('grades')}
+              onInbox={openInbox}
               onSignOut={() => {
                 restart();
                 showToast('تم تغيير الطالب');
@@ -707,6 +755,16 @@ export default function App() {
             />
           </div>
 
+          {INBOX_ENABLED && (
+            <>
+              <div className="pane" hidden={tab !== 'inbox'}>
+                <Inbox active={tab === 'inbox'} onBack={goHome} onSettings={() => setTab('notifset')} onOpenGrades={() => go('grades')} />
+              </div>
+              <div className="pane" hidden={tab !== 'notifset'}>
+                <NotifSettings active={tab === 'notifset'} onBack={() => setTab('inbox')} hideMark={settings.hideMark} onHideMark={pushOn ? hideMark : undefined} />
+              </div>
+            </>
+          )}
           <div className="pane" hidden={tab !== 'privacy'}>
             <Privacy active={tab === 'privacy'} onBack={() => setTab('settings')} />
           </div>
@@ -757,7 +815,7 @@ export default function App() {
         }}
       />
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} onClose={() => setLicenseSheet(null)} onToast={showToast} />
-      <TabBar tab={tab === 'privacy' ? 'settings' : tab} onTab={go} />
+      <TabBar tab={tab === 'privacy' ? 'settings' : tab === 'inbox' || tab === 'notifset' ? 'home' : tab} onTab={go} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
       {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 2000 : 1000} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}

@@ -46,7 +46,7 @@ const rel = (el, top) => {
 
 // props: onBack (يُظهر زر الرجوع) · actions (أزرار الشريط، وإلا زر السمة) · showLogo (الشعار يتحرّك إلى الشريط)
 //        sig (يتغيّر عند تغيّر المحتوى فيُعاد القياس) · active (false إذا كانت الصفحة مخفية في تبويب)
-export default function Hero({ title, onBack, actions, showLogo = false, sig = '', active = true, bar, children }) {
+export default function Hero({ title, onBack, extra, actions, showLogo = false, sig = '', active = true, bar, children }) {
   const { settings, update } = useSettings();
   const dark = resolveTheme(settings.theme) === 'dark';
 
@@ -248,6 +248,7 @@ export default function Hero({ title, onBack, actions, showLogo = false, sig = '
           </span>
         )}
         <span className="hx">
+          {extra}
           {actions || (
             <HeroChip icon={dark ? 'sun' : 'moon'} label={dark ? 'الوضع الفاتح' : 'الوضع الداكن'} onClick={() => update({ theme: dark ? 'light' : 'dark' })} />
           )}

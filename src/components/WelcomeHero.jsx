@@ -1,16 +1,24 @@
 import logo from '../assets/logo.png';
 import Hero from './Hero.jsx';
+import Icon from './Icon.jsx';
+import { useInbox } from '../lib/inbox.js';
 
-// lead/sub اختياريان: للطالب المسجَّل تحية حسب الوقت وسطر عن آخر تحديث
-export default function WelcomeHero({ active, lead = 'أهلاً بكم في تطبيق', sub = 'اطّلع على علاماتك الجامعية' }) {
+export default function WelcomeHero({ active, onInbox }) {
+  const { unread } = useInbox();
+  const bell = onInbox && (
+    <button className="hchip bell" aria-label={`الإشعارات، غير المقروء ${unread}`} onClick={onInbox}>
+      <Icon name="bell" size={19} stroke={2.4} />
+      {unread > 0 && <span className="nbx-badge">{unread > 9 ? '9+' : unread}</span>}
+    </button>
+  );
   return (
-    <Hero title="علاماتي لايت" bar={1} showLogo active={active} sig={`welcome|${lead}|${sub}`}>
+    <Hero extra={bell} title="علاماتي لايت" bar={1} showLogo active={active} sig="welcome">
       <div className="hh hh-home">
         <div className="logo"><img src={logo} alt="" draggable="false" /></div>
         <div>
-          <span className="lead">{lead}</span>
+          <span className="lead">أهلاً بكم في تطبيق</span>
           <h1 data-bar="1">علاماتي لايت</h1>
-          <p>{sub}</p>
+          <p>اطّلع على علاماتك الجامعية</p>
         </div>
       </div>
     </Hero>

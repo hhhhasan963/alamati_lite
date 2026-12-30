@@ -82,3 +82,6 @@ export async function accountLink() {
 export const accountRestore = () => direct('app_account_restore');
 // فك ارتباط الحساب بطالبه (لا يمس ربط الجهاز)
 export const accountUnlink = () => direct('app_account_unlink', {}, { plain: true });
+
+// نبضة الفتح: تسجّل إصدار هذا الجهاز على الخادم (للإحصاءات فقط)
+export const pingDevice = () => direct('app_ping');
