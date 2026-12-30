@@ -56,6 +56,12 @@ tools/bump-version.mjs  npm run bump ← يزيد الإصدار (V0.05 → V0.0
 2. مفتاح حساب الخدمة (**سري**): Firebase ▸ إعدادات المشروع ▸ Service accounts ▸ Generate new private key. محتوى ملف JSON كاملاً يوضع في سر Supabase باسم `FCM_SERVICE_ACCOUNT` (لوحة Supabase ▸ Edge Functions ▸ Secrets، أو `supabase secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"`). لا يدخل المشروع ولا git ولا أي محادثة.
 
 ## ما الجديد في V0.36
+### للمستخدم
+- تابع ببريدك حتى لا تفقد حسابك عند تغيير الجوال.
+- صندوق إشعارات جديد مع إمكانية إيقاف ما لا تريده.
+- تحية على الشاشة الرئيسية وترتيب أوضح.
+
+### تقني
 - شاشة «المتابعة بالبريد»، وتسجيل الخروج، وطلب حذف الحساب، وقائمة طلاب الاشتراك من الخادم.
 
 ## ما الجديد في V0.35
