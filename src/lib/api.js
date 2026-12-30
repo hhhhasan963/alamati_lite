@@ -88,3 +88,6 @@ export const pingDevice = () => direct('app_ping');
 
 // حالة الاشتراك لحساب البريد (دالة بلا وسائط)
 export const getSubscription = () => direct('app_subscription', {}, { plain: true });
+
+// طلب حذف الحساب: لا يغيّر شيئاً على الجهاز
+export const requestDeletion = () => direct('app_request_deletion', {}, { plain: true });

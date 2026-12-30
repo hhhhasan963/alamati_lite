@@ -8,7 +8,7 @@ import { ago, stamp } from '../lib/time.js';
 import { copyText } from '../lib/clipboard.js';
 
 // الملف الشخصي: بيانات الطالب المسجَّل + ملخص أكاديمي + تسجيل الخروج (نسيان الطالب)
-export default function Profile({ selection, student, fetchedAt, onOpenGrades, onSignOut, onToast, onBack, onInbox, active }) {
+export default function Profile({ selection, student, fetchedAt, onOpenGrades, onSignOut, onToast, onBack, onInbox, canChange = true, active }) {
   const [confirm, setConfirm] = useState(false);
   const all = useMemo(() => (student ? current(student).filter((c) => c.score != null) : []), [student]);
   const pass = passMarkFor(student?.faculty ?? selection?.faculty?.name);
@@ -89,7 +89,7 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
 
       <div className="stack">
         <button className="primary" onClick={onOpenGrades}>عرض العلامات</button>
-        <button className="ghost danger" onClick={() => setConfirm(true)}><Icon name="logout" size={18} /> تغيير الطالب</button>
+        {canChange && <button className="ghost danger" onClick={() => setConfirm(true)}><Icon name="logout" size={18} /> تغيير الطالب</button>}
       </div>
 
       <ConfirmSheet

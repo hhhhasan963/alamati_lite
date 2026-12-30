@@ -1,7 +1,6 @@
 // الاشتراك يقرره الخادم. هنا حالته للعرض، وقائمة طلاب الاشتراك المحفوظة محلياً (للتبديل)
 import { useSyncExternalStore } from 'react';
-import { getBinding, getSubscription } from './api.js';
-import { pruneCache } from './cache.js';
+import { getSubscription } from './api.js';
 
 const KEY = 'alamati-lite.sub.v1';
 const EMPTY = { status: 'none', max: 1, expires: null, count: 0, list: [] };
@@ -23,24 +22,15 @@ function set(patch) {
 }
 export const useSub = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state);
 export const subState = () => state;
+export const isFull = (s) => s.status === 'active' && s.list.length >= s.max;
 const same = (a, b) => String(a.id) === String(b.id) && a.departmentId === b.departmentId;
 export const inList = (x) => state.status === 'active' && state.list.some((s) => same(s, x));
-export const rememberStudent = (x) => set({ list: [...state.list.filter((s) => !same(s, x)), x] });
-
-// عند الانتهاء أو الخروج من البريد: يبقى طالب الجهاز فقط
-async function dropExtras() {
-  const b = await getBinding();
-  const keep = b ? { id: b.universityId, departmentId: b.departmentId } : null;
-  set({ list: keep ? state.list.filter((s) => same(s, keep)) : [] });
-  pruneCache(keep ? `${keep.departmentId}:${keep.id}` : null);
-}
-
 export async function refreshSub() {
   try {
     const r = await getSubscription();
-    const count = Array.isArray(r.students) ? r.students.length : Number(r.students) || 0;
-    set({ status: r.status, max: r.max_students || 1, expires: r.expires_at || null, count });
-    if (r.status !== 'active' && state.list.length > 1) await dropExtras();
+    // القائمة من الخادم هي المصدر، وتُحفظ للعمل دون اتصال
+    const list = (r.students || []).map((s) => ({ id: String(s.university_id), departmentId: s.department_id, name: s.name }));
+    set({ status: r.status, max: r.max_students || 1, expires: r.expires_at || null, count: list.length, list });
   } catch {} // دون اتصال: تبقى آخر حالة
 }
 

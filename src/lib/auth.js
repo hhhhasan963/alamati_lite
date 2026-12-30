@@ -111,7 +111,9 @@ async function obtain(renew) {
       if (!(e instanceof AuthError) || ![400, 401, 403].includes(e.status)) throw e;
     }
   }
-  return fresh(!!s);
+  const token = await fresh(!!s);
+  if (s?.email) window.dispatchEvent(new Event('alamati:signedout')); // رُفضت جلسة البريد وصار زائراً
+  return token;
 }
 
 // توكن صالح: الحالي، أو بعد تجديده. renew=true بعد 401 من الخادم: يجدد حتى لو لم ينتهِ.

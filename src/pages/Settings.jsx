@@ -15,13 +15,11 @@ const maskEmail = (e) => {
   return `${u.slice(0, 1)}***@${d}`;
 };
 
-export default function Settings({ account = { email: null, anonymous: true }, onLinkEmail, onLoginEmail, onUnlinkEmail, linked, onFinishLink, onReplaceLink, fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onClearData, onDeleteAccount, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
+export default function Settings({ account = { email: null, anonymous: true }, onLinkEmail, onLogout, linked, onFinishLink, fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onClearData, onRequestDeletion, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
   const { settings, update } = useSettings();
   const sub = useSub();
   const [confirm, setConfirm] = useState(false);
   const [del, setDel] = useState(false);
-  const [unlink, setUnlink] = useState(false);
-  const [replace, setReplace] = useState(false);
 
   return (
     <main className="screen">
@@ -55,21 +53,12 @@ export default function Settings({ account = { email: null, anonymous: true }, o
         <h3>حسابك</h3>
         {account.anonymous ? (
           <>
-            <button className="row" onClick={onLinkEmail} disabled={!hasSaved}>
+            <button className="row" onClick={onLinkEmail}>
               <div>
-                <b>ربط بريدك (اختياري)</b>
-                <small>{hasSaved ? 'لتستعيد علاماتك على جهاز جديد بتسجيل الدخول' : 'سجّل طالباً أولاً ثم اربط بريدك'}</small>
+                <b>المتابعة بالبريد</b>
+                <small>لا تفقد حسابك عند تغيير الجوال</small>
               </div>
             </button>
-            {!hasSaved && (
-              <button className="row" onClick={onLoginEmail}>
-                <div>
-                  <b>لدي حساب بريد</b>
-                  <small>استرجع طالبك المرتبط ببريدك على هذا الجهاز</small>
-                </div>
-              </button>
-            )}
-            <div className="row"><small>التطبيق يعمل كاملاً بلا بريد (حساب زائر).</small></div>
           </>
         ) : (
           <>
@@ -90,47 +79,15 @@ export default function Settings({ account = { email: null, anonymous: true }, o
                 </div>
               </button>
             )}
-            {hasSaved && linked === 'other' && (
-              <button className="row" onClick={() => setReplace(true)}>
-                <div>
-                  <b>البريد مرتبط بطالب آخر</b>
-                  <small>اضغط لاستبداله بطالب هذا الجهاز</small>
-                </div>
-              </button>
-            )}
-            <button className="row danger" onClick={() => setUnlink(true)}>
+            <button className="row danger" onClick={onLogout}>
               <div>
-                <b>إزالة ربط البريد</b>
-                <small>يبقى الطالب مربوطاً بهذا الجهاز، وتعود زائراً</small>
+                <b>تسجيل الخروج</b>
+                <small>يبقى بريدك مرتبطاً بطالبه</small>
               </div>
             </button>
           </>
         )}
       </section>
-
-      <ConfirmSheet
-        open={replace}
-        title="استبدال الطالب المرتبط بالبريد؟"
-        message="سيُربط بريدك بطالب هذا الجهاز بدل الطالب المرتبط به الآن. لن تستطيع بعدها استعادة الطالب الأول بهذا البريد إلا بربطه من جديد."
-        confirmLabel="نعم، استبدله"
-        onClose={() => setReplace(false)}
-        onConfirm={() => {
-          setReplace(false);
-          onReplaceLink();
-        }}
-      />
-
-      <ConfirmSheet
-        open={unlink}
-        title="إزالة ربط البريد؟"
-        message="لن تستطيع استعادة علاماتك بهذا البريد على جهاز جديد بعد الإزالة. يبقى ارتباط هذا الجهاز بطالبك، ويعمل التطبيق كزائر."
-        confirmLabel="نعم، أزل الربط"
-        onClose={() => setUnlink(false)}
-        onConfirm={() => {
-          setUnlink(false);
-          onUnlinkEmail();
-        }}
-      />
 
       {pushSupported && (
         <section className="group">
@@ -154,18 +111,18 @@ export default function Settings({ account = { email: null, anonymous: true }, o
 
       <section className="group">
         <h3>للتجربة</h3>
-        <button type="button" className="ghost danger" onClick={() => setDel(true)}>حذف الحساب</button>
+        {!account.anonymous && <button type="button" className="ghost danger" onClick={() => setDel(true)}>طلب حذف الحساب</button>}
       </section>
 
       <ConfirmSheet
         open={del}
-        title="حذف الحساب؟"
-        message="سيُحذف الطالب المسجَّل والنسخة المحفوظة ويُفك ارتباط هذا الجهاز، فتستطيع التسجيل من جديد."
-        confirmLabel="نعم، احذف"
+        title="طلب حذف الحساب؟"
+        message="سنستلم طلبك ونتواصل معك على بريدك. لا يتغيّر شيء في التطبيق الآن."
+        confirmLabel="نعم، أرسل الطلب"
         onClose={() => setDel(false)}
         onConfirm={() => {
           setDel(false);
-          onDeleteAccount();
+          onRequestDeletion();
         }}
       />
 

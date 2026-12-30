@@ -11,3 +11,11 @@
 .nbx-chips button[aria-pressed=true]{background:var(--brand);color:#fff}
 .hchip .nbx-badge{position:absolute;top:-4px;left:-4px;background:var(--danger);color:#fff;border-radius:10px;font-size:11px;padding:0 5px}
 .hchip.bell{position:relative}
+.auth{position:fixed;top:0;left:0;right:0;height:100%;z-index:1000;overflow-y:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;text-align:center;background:var(--bg);color:var(--ink);padding:calc(20px + env(safe-area-inset-top,0px)) 24px calc(20px + env(safe-area-inset-bottom,0px))}
+.auth>*{flex:none}
+.auth>.auth-space{flex:1}
+.auth-logo{width:96px;height:96px;margin:24px auto 0}
+.auth.typing .auth-logo,.auth.typing>.auth-space{display:none}
+.auth-back{align-self:flex-start}
+.auth .auth-skip{border:2px solid var(--brand);font-weight:700}
+.auth-note{display:flex;flex-direction:column;border:1px solid var(--accent);border-radius:14px;padding:12px;text-align:start;font-size:.9rem}

@@ -36,16 +36,17 @@ import { useOnline } from './hooks/useOnline.js';
 import { useToast } from './hooks/useToast.js';
 import * as gate from './lib/refreshGate.js';
 import { checkStamp } from './lib/stamp.js';
-import { BoundError, LimitError, OfflineError, accountLink, accountRestore, accountUnlink, claimStudent, fetchStudent, getBinding, lookupStudent, releaseDevice } from './lib/api.js';
+import { BoundError, LimitError, OfflineError, accountLink, accountRestore, accountUnlink, claimStudent, fetchStudent, getBinding, lookupStudent, requestDeletion } from './lib/api.js';
 import { errCode, failText } from './lib/errors.js';
 import { createAutoRefresher } from './lib/autoRefresh.js';
 import { newGuestSession, sessionInfo } from './lib/auth.js';
-import EmailSheet from './components/EmailSheet.jsx';
+import AuthScreen from './components/AuthScreen.jsx';
 import { clearCache, loadCache, saveCache } from './lib/cache.js';
 import { handleBack } from './lib/backStack.js';
 import { useSettings } from './lib/SettingsContext.jsx';
 import { clearSelection, loadSelection, saveSelection } from './lib/storage.js';
-import { clearSub, inList, refreshSub, rememberStudent } from './lib/sub.js';
+import { clearSub, inList, isFull, refreshSub, subState, useSub } from './lib/sub.js';
+import AccountConflict from './components/AccountConflict.jsx';
 import StudentSwitcher from './components/StudentSwitcher.jsx';
 import { isFirstLaunch, markLaunched, markOnboarded, needsOnboarding } from './lib/firstRun.js';
 
@@ -87,7 +88,16 @@ export default function App() {
   const [tick, setTick] = useState(0);
   const [notice, setNotice] = useState(null); // { title, message }
   const [captcha, setCaptcha] = useState(false);
-  const [emailSheet, setEmailSheet] = useState(null); // 'link' | 'login'
+  const [emailSheet, setEmailSheet] = useState(null); // شاشة المتابعة بالبريد: 'auth'
+  const full = isFull(useSub());
+  const [conflict, setConflict] = useState(false);
+  const [busyConflict, setBusyConflict] = useState(false);
+  const [authSeen, setAuthSeen] = useState(() => !!localStorage.getItem('alamati-lite.auth-intro.v1'));
+  const closeAuth = () => {
+    localStorage.setItem('alamati-lite.auth-intro.v1', '1');
+    setAuthSeen(true);
+    setEmailSheet(null);
+  };
   const [acct, setAcct] = useState(sessionInfo); // { email, anonymous }
   const [linked, setLinked] = useState(null); // ربط الحساب بالطالب: null غير معروف | true | false (لم يُربط بعد) | 'other' (البريد مرتبط بطالب آخر)
 
@@ -127,7 +137,7 @@ export default function App() {
   // ---- بحث جديد: ننسى الاختيارات والنسخة المحفوظة ونبدأ من اختيار الكلية
   const restart = useCallback(() => {
     clearSelection();
-    clearCache();
+    if (subState().status !== 'active') clearCache(); // المشترك تبقى نسخ طلابه
     gate.reset();
     setFaculty(null);
     setDepartment('');
@@ -204,7 +214,6 @@ export default function App() {
         setStep('result');
         return;
       }
-      rememberStudent({ id: studentId, departmentId: faculty.deptIds[department], facultyId: faculty.id, department, name: r.name });
       refreshSub();
       const d = { student: r, fetchedAt: Date.now() };
       setData(d);
@@ -297,9 +306,10 @@ export default function App() {
     setStudentId(s.id);
     setData(cache);
     setRegistered(true);
-    setStep(cache ? 'result' : 'searching');
+    const offline = navigator.onLine === false && cache;
+    setStep(offline ? 'result' : 'searching'); // المتصل يمر بـ claim كالمعتاد
     setTick((t) => t + 1);
-    setTab(cache ? 'grades' : 'home');
+    setTab(offline ? 'grades' : 'home');
   };
   const addSubStudent = () => {
     clearSelection();
@@ -482,88 +492,76 @@ export default function App() {
   // نتيجة accountLink ← حالة العرض: ok مربوط، account_other طالب آخر (لا يُكمَل بإعادة المحاولة)، وغير ذلك لم يُربط بعد
   const linkState = (r) => (r.status === 'ok' ? true : r.status === 'account_other' ? 'other' : false);
   const errMsg = (e, base) => (e instanceof OfflineError ? 'لا يوجد اتصال' : e instanceof LimitError ? limitText(e) : failText(e, base));
-  // بعد توثيق البريد: نربطه بالطالب المربوط بهذا الجهاز
-  const linkedOnce = useRef(false);
-  const onEmailLinked = async () => {
-    setEmailSheet(null);
-    setAcct(sessionInfo());
-    linkedOnce.current = true;
+  // يطابق الحساب مع الجهاز: على الجهاز طالب ← ربط (أو تعارض)، وإلا ← استرجاع طالب البريد
+  const synced = useRef(false);
+  const syncAccount = async () => {
+    synced.current = true;
     try {
-      const r = await accountLink();
-      setLinked(linkState(r));
-      if (r.status === 'ok') showToast('تم ربط بريدك. تستطيع استعادة علاماتك على أي جهاز');
-      else if (r.status === 'account_other') setNotice({ title: 'البريد مرتبط بطالب آخر', message: 'هذا البريد مرتبط بطالب آخر غير طالب هذا الجهاز. من الإعدادات تستطيع استبداله بطالب هذا الجهاز، أو استرجع الطالب الأول على جهاز جديد بـ «لدي حساب بريد».' });
-      else showToast('تم توثيق البريد. اربطه بطالبك من الإعدادات بعد تسجيل الطالب');
-    } catch (e) {
-      setLinked(false);
-      showToast(errMsg(e, 'تم توثيق البريد لكن تعذّر ربطه بالطالب، سيُعاد تلقائياً'));
-    }
-  };
-  // جهاز جديد بحساب موجود: نستعيد طالب الحساب على هذا الجهاز
-  const backToGuest = async () => {
-    await newGuestSession();
-    setAcct(sessionInfo());
-    setLinked(null);
-  };
-  const onEmailLogin = async () => {
-    setEmailSheet(null);
-    setAcct(sessionInfo());
-    await refreshSub();
-    try {
+      await refreshSub();
+      if (await getBinding()) {
+        const r = await accountLink();
+        setLinked(linkState(r));
+        if (r.status === 'account_other') setConflict(true);
+        return;
+      }
       const r = await accountRestore();
-      if (r.status !== 'ok') await backToGuest();
       if (r.status === 'ok') {
         setLinked(true);
         showToast('تم استرجاع طالبك');
         await restoreBound({ departmentId: r.department_id, universityId: String(r.university_id), name: r.name });
-      } else if (r.status === 'none') setNotice({ title: 'لا يوجد طالب مرتبط', message: 'هذا البريد غير مرتبط بأي طالب. سجّل طالباً ثم اربط بريدك من الإعدادات.' });
-      else if (r.status === 'bound_other') setNotice({ title: 'الجهاز مرتبط بطالب آخر', message: 'هذا الجهاز مرتبط بطالب آخر، فلا يمكن استرجاع طالب البريد عليه.' });
-      else showToast('تعذّر استرجاع الطالب، حاول لاحقاً');
+      } else if (r.status !== 'none') showToast('تعذّر استرجاع الطالب، سنعيد المحاولة لاحقاً');
     } catch (e) {
-      await backToGuest();
-      showToast(errMsg(e, 'تعذّر استرجاع الطالب'));
+      synced.current = false; // يبقى مسجّلاً، وتُعاد المحاولة
+      showToast(errMsg(e, 'تعذّر استرجاع الطالب، سنعيد المحاولة لاحقاً'));
     }
   };
-  const onUnlinkEmail = async () => {
+  const onSignedIn = async () => {
+    closeAuth();
+    setAcct(sessionInfo());
+    await syncAccount();
+  };
+  useEffect(() => {
+    if (booting || acct.anonymous || synced.current || !online) return;
+    syncAccount();
+  }, [booting, acct.anonymous, !!student, online]);
+  const signOut = async () => {
+    await newGuestSession();
+    clearSub();
+    setConflict(false);
+    setAcct(sessionInfo());
+    setLinked(null);
+    synced.current = false;
     try {
-      await accountUnlink();
-      clearSub();
-    } catch (e) {
-      showToast(errMsg(e, 'تعذّرت إزالة الربط'));
-      return;
-    }
-    await backToGuest();
-    showToast('أُزيل ربط البريد. يبقى التطبيق يعمل كزائر');
+      const b = await getBinding();
+      if (b && String(b.universityId) !== String(studentId)) await restoreBound(b);
+    } catch {}
   };
-  // البريد مرتبط بطالب آخر: نفك ارتباطه ثم نربطه بطالب هذا الجهاز (بعد تأكيد المستخدم في الإعدادات)
   const onReplaceLink = async () => {
+    setBusyConflict(true);
     try {
       await accountUnlink();
-      clearSub();
-    } catch (e) {
-      showToast(errMsg(e, 'تعذّر استبدال الطالب'));
-      return;
-    }
-    setLinked(false); // الارتباط السابق أُزيل. إن فشل الربط الجديد يبقى «إكمال الربط» متاحاً
-    try {
+      setLinked(false); // إن فشل الربط الجديد يبقى «إكمال الربط»
       const r = await accountLink();
       setLinked(linkState(r));
-      showToast(r.status === 'ok' ? 'رُبط بريدك بطالب هذا الجهاز' : 'أُزيل الارتباط السابق. اضغط «إكمال الربط» لإتمام الربط');
+      showToast(r.status === 'ok' ? 'رُبط بريدك بطالب هذا الجهاز' : 'اضغط «إكمال الربط» لإتمام الربط');
     } catch (e) {
-      showToast(errMsg(e, 'أُزيل الارتباط السابق لكن تعذّر الربط الجديد. اضغط «إكمال الربط»'));
+      showToast(errMsg(e, 'تعذّر الربط، حاول من «إكمال الربط»'));
     }
+    setBusyConflict(false);
+    setConflict(false);
+    refreshSub();
   };
-  // حساب بريد دائم وطالب مسجَّل: نتأكد بصمت أن الحساب مربوط (يعيد المحاولة إن فشل الربط سابقاً)
   useEffect(() => {
-    if (acct.anonymous || !student || linkedOnce.current || !online) return;
-    linkedOnce.current = true;
-    accountLink()
-      .then((r) => setLinked(linkState(r)))
-      .catch(() => {
-        linkedOnce.current = false;
-        setLinked(false);
-      });
-  }, [acct.anonymous, !!student, online]);
+    const out = () => {
+      clearSub();
+      setAcct(sessionInfo());
+      setLinked(null);
+      synced.current = false;
+      setNotice({ title: 'انتهت جلستك', message: 'أصبحت بدون بريد. سجّل دخولك من جديد من الإعدادات.' });
+    };
+    window.addEventListener('alamati:signedout', out);
+    return () => window.removeEventListener('alamati:signedout', out);
+  }, []);
 
   // تحديث تلقائي مرة واحدة بعد شاشة البداية (إن كان مفعّلاً وكان الإنترنت متوفراً)
   const started = useRef(false);
@@ -621,10 +619,10 @@ export default function App() {
 
         <div className="content">
           <div className="pane" hidden={tab !== 'home'}>
-            {step === 'faculty' && (
+            {step === 'faculty' && !full && (
               <Faculty
                 active={homeOn}
-                onHaveAccount={() => setEmailSheet('login')}
+                onHaveAccount={() => setEmailSheet('auth')}
                 onPick={(name) => {
                   setFaculty(FACULTIES.find((f) => f.name === name));
                   setStep('department');
@@ -690,7 +688,7 @@ export default function App() {
                 active={tab === 'grades' && !booting}
                 onRefresh={() => refresh({ manual: true })}
                 onBack={goHome}
-                onNewSearch={restart}
+                onNewSearch={full ? undefined : restart}
                 onToast={showToast}
               />
             )}
@@ -705,6 +703,7 @@ export default function App() {
               fetchedAt={data?.fetchedAt}
               onOpenGrades={() => go('grades')}
               onInbox={openInbox}
+              canChange={!full}
               onSignOut={() => {
                 restart();
                 showToast('تم تغيير الطالب');
@@ -717,29 +716,19 @@ export default function App() {
             <Settings
               account={acct}
               linked={linked}
-              onFinishLink={onEmailLinked}
-              onReplaceLink={onReplaceLink}
-              onLinkEmail={() => setEmailSheet('link')}
-              onLoginEmail={() => setEmailSheet('login')}
-              onUnlinkEmail={onUnlinkEmail}
+              onFinishLink={syncAccount}
+              onLogout={signOut}
+              onLinkEmail={() => setEmailSheet('auth')}
               pushSupported={pushOn}
               onTogglePush={togglePush}
               onHideMark={hideMark}
-              onDeleteAccount={async () => {
-                if (pushOn) await disablePush();
-                const hadEmail = !sessionInfo().anonymous;
+              onRequestDeletion={async () => {
                 try {
-                  if (hadEmail) await accountUnlink();
-      clearSub();
-                  await releaseDevice();
+                  const r = await requestDeletion();
+                  setNotice(r.status === 'ok' ? { title: 'وصل طلبك', message: 'وصل طلبك، وسنتواصل معك على بريدك.' } : { title: 'سجّل دخولك', message: 'طلب الحذف متاح للمسجّلين بالبريد.' });
                 } catch (e) {
-                  showToast(failText(e, 'تعذّر فك الربط، تأكد من الاتصال'));
-                  return;
+                  showToast(errMsg(e, 'تعذّر إرسال الطلب'));
                 }
-                if (hadEmail) await backToGuest();
-                clearSub();
-                restart();
-                showToast('تم حذف الحساب');
               }}
               onBack={goHome}
               active={tab === 'settings'}
@@ -751,6 +740,7 @@ export default function App() {
               hasSaved={registered}
               onClearData={() => {
                 restart();
+                clearCache();
                 showToast('تم مسح البيانات المحفوظة');
               }}
             />
@@ -785,7 +775,14 @@ export default function App() {
           update({ push: 'off' });
         }}
       />
-      <EmailSheet open={!!emailSheet} mode={emailSheet} onClose={() => setEmailSheet(null)} onLinked={onEmailLinked} onLoggedIn={onEmailLogin} />
+      <AuthScreen
+        open={emailSheet === 'auth' || (!authSeen && !booting && !intro && acct.anonymous)}
+        intro={emailSheet !== 'auth'}
+        onClose={closeAuth}
+        onLinked={onSignedIn}
+        onLoggedIn={onSignedIn}
+      />
+      <AccountConflict open={conflict} busy={busyConflict} onCancel={signOut} onReplace={onReplaceLink} />
       <NoticeSheet open={!!notice} title={notice?.title} message={notice?.message} onClose={() => setNotice(null)} />
       <CaptchaSheet
         open={captcha}
@@ -814,7 +811,7 @@ export default function App() {
           restoreBound(b);
         }}
       />
-      <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} account={acct} onLinkEmail={() => setEmailSheet('link')} onClose={() => setLicenseSheet(null)} onToast={showToast} />
+      <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} account={acct} onLinkEmail={() => setEmailSheet('auth')} onClose={() => setLicenseSheet(null)} onToast={showToast} />
       <TabBar tab={tab === 'privacy' ? 'settings' : tab === 'inbox' || tab === 'notifset' ? 'home' : tab} onTab={go} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
       {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 2000 : 1000} />}
