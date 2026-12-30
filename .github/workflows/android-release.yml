@@ -1,8 +1,19 @@
-# يبني APK موقّعاً (release) يدوياً فقط. يحتاج 4 أسرار للتوقيع (انظر README).
+# يبني APK موقّعاً (release) عند كل push إلى main، وينشره في GitHub Releases ويرسله إلى تلغرام.
+# الأسرار: KEYSTORE_BASE64 و KEYSTORE_PASSWORD و KEY_ALIAS و KEY_PASSWORD و TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID
+# الوسم هو رقم الإصدار من src/version.js. دفعة جديدة بنفس الرقم تستبدل ملفات الإصدار نفسه.
 name: Android signed release APK
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -13,13 +24,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
 
-      - run: npm install
+      # التغييرات من قسم «## ما الجديد في Vx.xx» في README.md
+      # وإن وُجد تحته «### للمستخدم» يؤخذ هذا الجزء فقط
+      - name: Read version and notes
+        id: info
+        run: |
+          V=$(grep -oE 'V[0-9]+\.[0-9]+' src/version.js | head -n 1)
+          if [ -z "$V" ]; then echo "::error::لم أجد رقم الإصدار في src/version.js"; exit 1; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          awk -v v="$V" '/^## / {on = (index($0, "ما الجديد") && ($5 == v || $5 == v ":")); next} on' README.md > section.md
+          awk '/^### / {user = /للمستخدم/; next} user' section.md > notes.md
+          grep -q '[^[:space:]]' notes.md || cp section.md notes.md
+          grep -q '[^[:space:]]' notes.md || echo "تحسينات وإصلاحات." > notes.md
+          cat notes.md
+
+      - run: npm ci
 
       - name: Build web
         run: npm run build
@@ -38,20 +64,50 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          V: ${{ steps.info.outputs.version }}
         run: |
           set -e
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::أسرار التوقيع غير مضافة"; exit 1; fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           IN=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
           "$BT/zipalign" -f -p 4 "$IN" "$RUNNER_TEMP/aligned.apk"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" \
             --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
-            --out alamati-lite-release.apk "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" verify alamati-lite-release.apk
+            --out "alamati-lite-$V.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify "alamati-lite-$V.apk"
+          cp "alamati-lite-$V.apk" alamati-lite.apk
           rm -f "$RUNNER_TEMP/release.jks"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: alamati-lite-release-apk
-          path: alamati-lite-release.apk
-          retention-days: 30
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.info.outputs.version }}
+        run: |
+          set -e
+          if gh release view "$V" >/dev/null 2>&1; then
+            gh release upload "$V" "alamati-lite-$V.apk" alamati-lite.apk --clobber
+            gh release edit "$V" --notes-file notes.md
+          else
+            gh release create "$V" "alamati-lite-$V.apk" alamati-lite.apk \
+              --title "علاماتي لايت $V" --notes-file notes.md --target "$GITHUB_SHA" --latest
+          fi
+
+      - name: Send APK to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          V: ${{ steps.info.outputs.version }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::error::يجب إضافة TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID إلى Secrets."
+            exit 1
+          fi
+          export LANG=C.UTF-8 LC_ALL=C.UTF-8
+          CAPTION="علاماتي لايت - $V"$'\n\n'"$(sed 's/\*\*//g; s/`//g' notes.md)"
+          CAPTION="${CAPTION:0:1000}"   # حد تلغرام 1024 حرفاً
+          curl --fail-with-body -sS --retry 3 --connect-timeout 20 --max-time 300 \
+            --form-string "chat_id=${TELEGRAM_CHAT_ID}" \
+            --form-string "caption=${CAPTION}" \
+            -F "document=@alamati-lite-$V.apk;type=application/vnd.android.package-archive" \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument"
