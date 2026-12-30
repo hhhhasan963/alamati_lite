@@ -1,20 +1,34 @@
-// نسخة محفوظة من آخر نتيجة لعرضها بدون إنترنت
-const KEY = 'alamati-lite.cache.v4';
+// آخر نتيجة لكل طالب (المفتاح: القسم:الرقم) لعرضها بدون إنترنت
+import { loadSelection } from './storage.js';
+
+const KEY = 'alamati-lite.cache.v5';
+const readAll = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+};
+const writeAll = (all) => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(all));
+  } catch {}
+};
+const keyFor = (studentId) => `${loadSelection()?.departmentId}:${studentId}`;
 
 export function saveCache({ studentId, student, fetchedAt }) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ studentId, student, fetchedAt }));
-  } catch {}
+  writeAll({ ...readAll(), [keyFor(studentId)]: { student, fetchedAt } });
 }
 
 export function loadCache(studentId) {
-  try {
-    const c = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (!c || c.studentId !== studentId || !c.student || !Array.isArray(c.student.subjects) || !Number.isFinite(c.fetchedAt)) return null;
-    return { student: c.student, fetchedAt: c.fetchedAt };
-  } catch {
-    return null;
-  }
+  const c = readAll()[keyFor(studentId)];
+  if (!c?.student || !Array.isArray(c.student.subjects) || !Number.isFinite(c.fetchedAt)) return null;
+  return { student: c.student, fetchedAt: c.fetchedAt };
+}
+
+export function pruneCache(keep) {
+  const all = readAll();
+  writeAll(all[keep] ? { [keep]: all[keep] } : {});
 }
 
 export function clearCache() {

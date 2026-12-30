@@ -45,9 +45,9 @@ import { clearCache, loadCache, saveCache } from './lib/cache.js';
 import { handleBack } from './lib/backStack.js';
 import { useSettings } from './lib/SettingsContext.jsx';
 import { clearSelection, loadSelection, saveSelection } from './lib/storage.js';
-import { useLock } from './lib/LockContext.jsx';
+import { clearSub, inList, refreshSub, rememberStudent } from './lib/sub.js';
+import StudentSwitcher from './components/StudentSwitcher.jsx';
 import { isFirstLaunch, markLaunched, markOnboarded, needsOnboarding } from './lib/firstRun.js';
-import { decide, studentKey } from './lib/lock.js';
 
 const SEARCH_MS = 3000; // مدة «جاري البحث» عند أول بحث
 
@@ -80,7 +80,6 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [toast, showToast] = useToast();
   const online = useOnline();
-  const lock = useLock();
   const [pending, setPending] = useState(null); // نتيجة بانتظار تأكيد ربط الجهاز بالطالب
   const [licenseSheet, setLicenseSheet] = useState(null); // { reason }
   const [boundNotice, setBoundNotice] = useState(null); // الرقم المرتبط بالجهاز بعد محاولة بحث عن رقم آخر
@@ -142,7 +141,6 @@ export default function App() {
   // إلغاء اختيار لم يكتمل (طالب غير مؤكَّد أو ممنوع): نرجع لخطوة الرقم الجامعي ونحتفظ بما كُتب
   const revertSelection = useCallback(() => {
     clearSelection();
-    clearCache();
     setRegistered(false);
     setData(null);
     setStep('id');
@@ -197,13 +195,7 @@ export default function App() {
   }, [booting, intro, saved, online]);
 
   // ---- أول بحث: ننتظر 3 ثوانٍ على الأقل. السيرفر يعطي الاسم فقط ثم يُربط الجهاز بعد التأكيد
-  const lockRef = useRef(lock);
-  lockRef.current = lock;
-  const keyOf = () => studentKey(`${faculty.id}:${faculty.deptIds[department]}`, studentId);
-
-  // ربط الجهاز على السيرفر وجلب العلامات وعرضها
-  // سجل القفل المحلي لا يُكتب إلا بعد نجاح الربط على السيرفر
-  const lockRec = useRef(null);
+  // ربط الطالب على الخادم وجلب العلامات وعرضها
   const finishClaim = async (captchaToken) => {
     try {
       const r = await claimStudent(studentId, faculty.name, department, faculty.deptIds[department], captchaToken);
@@ -212,10 +204,8 @@ export default function App() {
         setStep('result');
         return;
       }
-      if (lockRec.current) {
-        await lockRef.current.claim(lockRec.current);
-        lockRec.current = null;
-      }
+      rememberStudent({ id: studentId, departmentId: faculty.deptIds[department], facultyId: faculty.id, department, name: r.name });
+      refreshSub();
       const d = { student: r, fetchedAt: Date.now() };
       setData(d);
       saveCache({ studentId, student: r, fetchedAt: d.fetchedAt });
@@ -227,6 +217,9 @@ export default function App() {
       } else if (e instanceof LimitError) {
         revertSelection();
         showToast(limitText(e));
+      } else if (e instanceof BoundError && e.status === 'sub_limit') {
+        revertSelection();
+        setLicenseSheet({ reason: 'sub_limit' });
       } else if (e instanceof BoundError) {
         await handleBound();
       } else {
@@ -268,22 +261,14 @@ export default function App() {
         await handleBound();
         return;
       }
-      const ls = await lockRef.current.whenReady();
-      if (dead) return;
-      const key = keyOf();
-      const verdict = decide(ls.lock, key, ls.plan.limit);
-      if (verdict === 'allowed') {
-        await finishClaim();
-      } else if (verdict === 'new' && r.bound) {
-        // الجهاز مرتبط بهذا الطالب أصلاً على السيرفر (مثلاً بعد مسح بيانات التطبيق)
-        lockRec.current = { k: key, id: studentId, f: faculty.id };
-        await finishClaim();
-      } else if (verdict === 'new') {
-        setPending({ key, preview: { id: studentId, name: r.name, faculty: faculty.name, department } }); // نافذة تأكيد الربط
-      } else {
+      if (r.status === 'sub_limit') {
         revertSelection();
-        setLicenseSheet({ reason: ls.plan.plan === 'expired' ? 'expired' : 'limit' });
+        setLicenseSheet({ reason: 'sub_limit' });
+        return;
       }
+      // مربوط بالجهاز أصلاً، أو طالب اشتراك سبق إضافته: بلا تأكيد
+      if (r.bound || inList({ id: studentId, departmentId: faculty.deptIds[department] })) await finishClaim();
+      else setPending({ sub: !!r.sub, preview: { id: studentId, name: r.name, faculty: faculty.name, department } });
     })();
     return () => {
       dead = true;
@@ -292,32 +277,41 @@ export default function App() {
   }, [step, tick]);
 
   const confirmClaim = async () => {
-    const p = pending;
-    if (!p) return;
+    if (!pending) return;
     setPending(null);
-    lockRec.current = { k: p.key, id: studentId, f: faculty.id };
     await finishClaim();
   };
   const cancelClaim = () => {
-    lockRec.current = null;
     setPending(null);
-    restart();
+    revertSelection();
   };
 
-  // عند الإقلاع: مستخدم قديم لديه طالب محفوظ ولم يُربط بعد → نربطه تلقائياً؛ وإن كان ممنوعاً (انتهى اشتراكه) نعيده للبداية مع نافذة الاشتراك
-  const lockChecked = useRef(false);
+  // ---- طلاب الاشتراك: التبديل (يعرض النسخة المحفوظة فوراً) والإضافة
+  const switchStudent = async (s) => {
+    const found = await findDepartment(s.departmentId);
+    if (!found) return showToast('تعذّر تحميل الكليات، حاول مرة أخرى');
+    saveSelection({ facultyId: found.faculty.id, departmentId: s.departmentId, studentId: s.id });
+    const cache = loadCache(s.id);
+    setFaculty(found.faculty);
+    setDepartment(found.department);
+    setStudentId(s.id);
+    setData(cache);
+    setRegistered(true);
+    setStep(cache ? 'result' : 'searching');
+    setTick((t) => t + 1);
+    setTab(cache ? 'grades' : 'home');
+  };
+  const addSubStudent = () => {
+    clearSelection();
+    setRegistered(false);
+    setData(null);
+    setStudentId('');
+    setStep('faculty');
+    setTab('home');
+  };
   useEffect(() => {
-    if (!lock.ready || lockChecked.current) return;
-    lockChecked.current = true;
-    if (!saved) return;
-    const key = studentKey(`${saved.faculty.id}:${saved.faculty.deptIds[saved.department]}`, saved.studentId);
-    const v = decide(lock.lock, key, lock.plan.limit);
-    if (v === 'new') lock.claim({ k: key, id: saved.studentId, f: saved.faculty.id });
-    else if (v === 'blocked') {
-      restart();
-      setLicenseSheet({ reason: lock.plan.plan === 'expired' ? 'expired' : 'limit' });
-    }
-  }, [lock, saved, restart]);
+    if (!booting) refreshSub();
+  }, [booting]);
 
   // ---- تحديث النتيجة (زر التحديث، السحب للأسفل، أو تلقائياً عند الفتح)
   const sel = useRef({});
@@ -382,7 +376,9 @@ export default function App() {
       } catch (e) {
         if (e instanceof BoundError) {
           restart();
-          showToast('هذا الجهاز لم يعد مرتبطاً بالطالب');
+          refreshSub();
+          handleBound(); // طالب إضافي انتهى اشتراكه: نعود لطالب الجهاز
+          showToast('لم يعد هذا الطالب متاحاً على هذا الجهاز');
         } else if (e instanceof LimitError) showToast(limitText(e));
         else showToast(e instanceof OfflineError ? 'لا يوجد اتصال — يعرض آخر نسخة محفوظة' : failText(e, 'تعذّر التحديث'));
       } finally {
@@ -512,6 +508,7 @@ export default function App() {
   const onEmailLogin = async () => {
     setEmailSheet(null);
     setAcct(sessionInfo());
+    await refreshSub();
     try {
       const r = await accountRestore();
       if (r.status !== 'ok') await backToGuest();
@@ -530,6 +527,7 @@ export default function App() {
   const onUnlinkEmail = async () => {
     try {
       await accountUnlink();
+      clearSub();
     } catch (e) {
       showToast(errMsg(e, 'تعذّرت إزالة الربط'));
       return;
@@ -541,6 +539,7 @@ export default function App() {
   const onReplaceLink = async () => {
     try {
       await accountUnlink();
+      clearSub();
     } catch (e) {
       showToast(errMsg(e, 'تعذّر استبدال الطالب'));
       return;
@@ -643,6 +642,7 @@ export default function App() {
                 }}
               />
             )}
+            {step === 'faculty' && <StudentSwitcher current={null} onSwitch={switchStudent} onAdd={goHome} />}
             {step === 'id' && (
               <StudentId
                 active={homeOn}
@@ -662,7 +662,7 @@ export default function App() {
             {step === 'searching' && <Searching onBack={goHome} active={homeOn} faculty={faculty} department={department} />}
             {step === 'result' &&
               (student ? (
-                <Home student={student} active={homeOn} onInbox={openInbox} onOpenGrades={() => go('grades')} />
+                <Home student={student} active={homeOn} switcher={<StudentSwitcher current={studentId} onSwitch={switchStudent} onAdd={addSubStudent} />} onInbox={openInbox} onOpenGrades={() => go('grades')} />
               ) : (
                 <NotFound
                   active={homeOn}
@@ -730,13 +730,14 @@ export default function App() {
                 const hadEmail = !sessionInfo().anonymous;
                 try {
                   if (hadEmail) await accountUnlink();
+      clearSub();
                   await releaseDevice();
                 } catch (e) {
                   showToast(failText(e, 'تعذّر فك الربط، تأكد من الاتصال'));
                   return;
                 }
                 if (hadEmail) await backToGuest();
-                await lock.reset();
+                clearSub();
                 restart();
                 showToast('تم حذف الحساب');
               }}
@@ -771,7 +772,7 @@ export default function App() {
         </div>
       </div>
 
-      <ClaimSheet open={!!pending} student={pending?.preview} limit={lock.plan.limit} count={lock.lock.students.length} onConfirm={confirmClaim} onCancel={cancelClaim} />
+      <ClaimSheet open={!!pending} student={pending?.preview} sub={pending?.sub} onConfirm={confirmClaim} onCancel={cancelClaim} />
       <UpdateGate ready={!booting} />
       <PushPrompt
         open={pushPrompt}
@@ -790,9 +791,8 @@ export default function App() {
         open={captcha}
         onToken={captchaCb}
         onClose={() => {
-          lockRec.current = null;
           setCaptcha(false);
-          restart();
+          revertSelection();
         }}
       />
       <SwitchPrompt
@@ -814,7 +814,7 @@ export default function App() {
           restoreBound(b);
         }}
       />
-      <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} onClose={() => setLicenseSheet(null)} onToast={showToast} />
+      <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} account={acct} onLinkEmail={() => setEmailSheet('link')} onClose={() => setLicenseSheet(null)} onToast={showToast} />
       <TabBar tab={tab === 'privacy' ? 'settings' : tab === 'inbox' || tab === 'notifset' ? 'home' : tab} onTab={go} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
       {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 2000 : 1000} />}

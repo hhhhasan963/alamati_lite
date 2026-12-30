@@ -1,7 +1,7 @@
 import Sheet from './Sheet.jsx';
 
 // تأكيد ربط الجهاز بالطالب قبل عرض علاماته (يحمي من خطأ كتابة رقم طالب آخر)
-export default function ClaimSheet({ open, student, limit, count, onConfirm, onCancel }) {
+export default function ClaimSheet({ open, student, sub, onConfirm, onCancel }) {
   return (
     <Sheet open={open} onClose={onCancel} title="تأكيد الطالب">
       {student && (
@@ -12,8 +12,7 @@ export default function ClaimSheet({ open, student, limit, count, onConfirm, onC
         </div>
       )}
       <p className="sheet-msg">
-        سيُربط هذا الجهاز بهذا الطالب.{' '}
-        {limit === 1 ? 'لن تستطيع عرض علامات طالب آخر على هذا الجهاز إلا بعد الاشتراك.' : 'يمكنك إضافة طلاب آخرين حتى حدّ اشتراكك.'}
+        {sub ? 'سيُضاف هذا الطالب إلى اشتراكك، ولا يمكنك تبديله بنفسك لاحقاً.' : 'سيُربط هذا الجهاز بهذا الطالب. لن تستطيع عرض علامات طالب آخر إلا بعد الاشتراك.'}
       </p>
       <div className="sheet-actions">
         <button className="primary" onClick={onConfirm}>تأكيد وعرض العلامات</button>

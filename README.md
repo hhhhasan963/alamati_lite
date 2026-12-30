@@ -55,6 +55,9 @@ tools/bump-version.mjs  npm run bump ← يزيد الإصدار (V0.05 → V0.0
 1. `google-services.json` (إعداد التطبيق، غير سري): ضعه في `android/app/google-services.json` **وارفعه مع المشروع**. يكفي وجوده: `vite.config.js` يفعّل الإشعارات تلقائياً (`VITE_PUSH=1`) عند وجوده، ولا حاجة لتعديل الـworkflow ولا لأسرار GitHub. (الخطوة الاختيارية في الـworkflow بالسر `GOOGLE_SERVICES_JSON` تبقى بديلاً.) لإيقاف الإشعارات في بناء معيّن: `VITE_PUSH=0`.
 2. مفتاح حساب الخدمة (**سري**): Firebase ▸ إعدادات المشروع ▸ Service accounts ▸ Generate new private key. محتوى ملف JSON كاملاً يوضع في سر Supabase باسم `FCM_SERVICE_ACCOUNT` (لوحة Supabase ▸ Edge Functions ▸ Secrets، أو `supabase secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"`). لا يدخل المشروع ولا git ولا أي محادثة.
 
+## ما الجديد في V0.35
+- الاشتراك صار على الخادم ومرتبطاً بالبريد، مع التبديل بين طلابه. أُزيلت رموز التراخيص.
+
 ## ما الجديد في V0.34
 - الجرس وبطاقة آخر إشعار وصندوق الإشعارات وصفحة التحكم، مربوطة بدوال الخادم في `src/lib/inboxApi.js`.
 

@@ -85,3 +85,6 @@ export const accountUnlink = () => direct('app_account_unlink', {}, { plain: tru
 
 // نبضة الفتح: تسجّل إصدار هذا الجهاز على الخادم (للإحصاءات فقط)
 export const pingDevice = () => direct('app_ping');
+
+// حالة الاشتراك لحساب البريد (دالة بلا وسائط)
+export const getSubscription = () => direct('app_subscription', {}, { plain: true });

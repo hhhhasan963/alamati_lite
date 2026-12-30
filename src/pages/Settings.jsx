@@ -6,12 +6,9 @@ import { useSettings } from '../lib/SettingsContext.jsx';
 import { stamp } from '../lib/time.js';
 import { APP_VERSION } from '../version.js';
 import Icon from '../components/Icon.jsx';
-import { useLock } from '../lib/LockContext.jsx';
-import { FACULTIES } from '../data/faculties.js';
+import { useSub } from '../lib/sub.js';
 import { copyText } from '../lib/clipboard.js';
-import { dayToDate, groupCode } from '../lib/license.js';
 
-const dstr = (d) => dayToDate(d).toISOString().slice(0, 10).replace(/-/g, '/');
 
 const maskEmail = (e) => {
   const [u = '', d = ''] = String(e || '').split('@');
@@ -20,8 +17,7 @@ const maskEmail = (e) => {
 
 export default function Settings({ account = { email: null, anonymous: true }, onLinkEmail, onLoginEmail, onUnlinkEmail, linked, onFinishLink, onReplaceLink, fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onClearData, onDeleteAccount, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
   const { settings, update } = useSettings();
-  const lock = useLock();
-  const { plan } = lock;
+  const sub = useSub();
   const [confirm, setConfirm] = useState(false);
   const [del, setDel] = useState(false);
   const [unlink, setUnlink] = useState(false);
@@ -82,6 +78,9 @@ export default function Settings({ account = { email: null, anonymous: true }, o
                 <b>بريدك</b>
                 <small dir="ltr">{maskEmail(account.email)}</small>
               </div>
+              <button className="iconbtn sm" aria-label="نسخ البريد" onClick={async () => onToast((await copyText(account.email)) ? 'تم نسخ البريد' : 'تعذّر النسخ')}>
+                <Icon name="copy" size={18} />
+              </button>
             </div>
             {hasSaved && linked === false && (
               <button className="row" onClick={onFinishLink}>
@@ -201,64 +200,19 @@ export default function Settings({ account = { email: null, anonymous: true }, o
       </section>
 
       <section className="group" aria-labelledby="sub-h">
-        <h3 id="sub-h">الاشتراك والجهاز</h3>
-        <div className="row">
-          <div>
-            <b>الخطة</b>
-            <small>
-              {plan.plan === 'paid' && `مشترك حتى ${dstr(plan.exp)} · حتى ${plan.max} ${plan.max === 1 ? 'طالب' : 'طلاب'}`}
-              {plan.plan === 'expired' && `انتهى الاشتراك في ${dstr(plan.exp)} · يعمل الطالب الأول فقط`}
-              {plan.plan === 'free' && 'مجانية: طالب واحد لهذا الجهاز'}
-            </small>
-          </div>
-          <b className={'plan plan-' + plan.plan}>{plan.plan === 'paid' ? 'مشترك' : plan.plan === 'expired' ? 'منتهي' : 'مجاني'}</b>
-        </div>
-        <div className="row col">
-          <div>
-            <b>الطلاب المرتبطون ({lock.lock.students.length} من {plan.limit})</b>
-            {lock.lock.students.length === 0 && <small>لم يُربط أي طالب بعد</small>}
-          </div>
-          {lock.lock.students.map((st, i) => (
-            <div className="linked" key={st.k}>
-              <span><bdi dir="ltr">{st.id}</bdi> · {FACULTIES.find((f) => f.id === st.f)?.name ?? st.f}</span>
-              <em className={i < plan.limit ? 'ok' : 'off'}>{i < plan.limit ? 'متاح' : 'مغلق'}</em>
-            </div>
-          ))}
-        </div>
-        <div className="row">
-          <div>
-            <b>رمز الجهاز</b>
-            <small>أرسله عند طلب الاشتراك</small>
-            <code className="devcode" dir="ltr">{lock.deviceCode ? groupCode(lock.deviceCode) : '...'}</code>
-          </div>
-          <button className="iconbtn sm" aria-label="نسخ رمز الجهاز" onClick={async () => onToast((await copyText(groupCode(lock.deviceCode))) ? 'تم نسخ رمز الجهاز' : 'تعذّر النسخ')}>
-            <Icon name="copy" size={18} />
-          </button>
-        </div>
+        <h3 id="sub-h">الاشتراك</h3>
         <button className="row" onClick={onOpenLicense}>
           <div>
-            <b>تفعيل رمز ترخيص</b>
-            <small>للبحث عن أكثر من طالب على هذا الجهاز</small>
-          </div>
-        </button>
-        <div className="row">
-          <div>
-            <b>حماية القفل</b>
+            <b>الحالة</b>
             <small>
-              {lock.bsAvailable
-                ? 'مفعّلة: القفل يبقى حتى بعد حذف التطبيق (Block Store)'
-                : 'القفل محفوظ على الجهاز فقط، وقد يُمسح مع بيانات التطبيق (Block Store غير متاح)'}
+              {account.anonymous
+                ? 'سجّل بريدك لتتمكن من الاشتراك'
+                : sub.status === 'active'
+                  ? `فعّال حتى ${sub.expires?.slice(0, 10) || '—'} · الطلاب ${sub.count} من ${sub.max}`
+                  : sub.status === 'expired' ? 'انتهى الاشتراك' : sub.status === 'revoked' ? 'أُلغي الاشتراك' : 'لا يوجد اشتراك: طالب واحد'}
             </small>
           </div>
-        </div>
-        {lock.isDemoKey && (
-          <div className="row warn">
-            <div>
-              <b>مفتاح الترخيص تجريبي</b>
-              <small>أنشئ مفتاحك قبل النشر: npm run license -- init</small>
-            </div>
-          </div>
-        )}
+        </button>
       </section>
 
       <section className="group">
@@ -276,12 +230,6 @@ export default function Settings({ account = { email: null, anonymous: true }, o
           </div>
         </button>
         <div className="row"><span>الإصدار</span><b dir="ltr">{APP_VERSION}</b></div>
-        <div className="row">
-          <div>
-            <b>حدّ النجاح</b>
-            <small>50 في كلية الآداب · 60 في بقية الكليات</small>
-          </div>
-        </div>
       </section>
 
       <ConfirmSheet

@@ -1,13 +1,33 @@
-// جسر الجهاز: معرّف الجهاز + Block Store (إضافة Android محلية DeviceLock). على الويب نستعمل بدائل للتجربة.
+// جسر الجهاز: معرّف الجهاز (إضافة Android محلية DeviceLock). على الويب بديل للتجربة.
 import { registerPlugin } from '@capacitor/core';
 import { isNative } from './native.js';
-import { makeDeviceCode } from './license.js';
-import { emptyLock, sanitizeLock } from './lock.js';
 
 const Native = registerPlugin('DeviceLock');
-const LS_LOCK = 'alamati-lite.lock.v3';
 const LS_WEBDEV = 'alamati-lite.webdevice.v1';
-export const BS_KEY = 'alamati.lock.v3';
+
+// ----- رمز الجهاز: لا تغيّر الخوارزمية ولا الـ salt، فعليهما يعتمد ربط كل الأجهزة -----
+const enc = new TextEncoder();
+const subtle = () => globalThis.crypto.subtle;
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function base32(bytes) {
+  let bits = 0;
+  let val = 0;
+  let out = '';
+  for (const b of bytes) {
+    val = (val << 8) | b;
+    bits += 8;
+    while (bits >= 5) {
+      out += B32[(val >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+  return out;
+}
+export async function makeDeviceCode(rawId, salt = 'alamati-lite') {
+  const h = new Uint8Array(await subtle().digest('SHA-256', enc.encode(`${salt}:${rawId}`)));
+  return base32(h.slice(0, 10)); // 80 بت = 16 حرفاً
+}
 
 // ----- معرّف الجهاز الخام → رمز الجهاز (16 حرفاً) -----
 export async function loadDeviceCode() {
@@ -35,47 +55,3 @@ export async function loadDeviceCode() {
   }
   return { code: await makeDeviceCode(raw), source };
 }
-
-// ----- قراءة/كتابة السجل -----
-const readLocal = () => {
-  try {
-    const t = localStorage.getItem(LS_LOCK);
-    return t ? sanitizeLock(JSON.parse(t)) : null;
-  } catch {
-    return null;
-  }
-};
-
-// null = لا يوجد · undefined = Block Store غير متاح
-async function readBlockStore() {
-  if (!isNative) return undefined;
-  try {
-    const r = await Native.blockstoreGet({ key: BS_KEY });
-    return r?.value ? sanitizeLock(JSON.parse(r.value)) : null;
-  } catch {
-    return undefined;
-  }
-}
-
-export async function readStores() {
-  const [local, bs] = await Promise.all([Promise.resolve(readLocal()), readBlockStore()]);
-  return { local, bs, bsAvailable: bs !== undefined };
-}
-
-export async function writeStores(lock, { bsAvailable }) {
-  const text = JSON.stringify(lock);
-  try {
-    localStorage.setItem(LS_LOCK, text);
-  } catch {}
-  if (isNative && bsAvailable !== false) {
-    try {
-      await Native.blockstoreSet({ key: BS_KEY, value: text });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  return false;
-}
-
-export { emptyLock };

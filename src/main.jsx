@@ -6,7 +6,6 @@ import './styles/inbox.css';
 import { initNative } from './lib/native.js';
 import { applySettings, loadSettings } from './lib/settings.js';
 import { SettingsProvider } from './lib/SettingsContext.jsx';
-import { LockProvider } from './lib/LockContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 // نطبّق السمة قبل أول رسم لتفادي وميض الألوان
@@ -16,9 +15,9 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
       <SettingsProvider>
-        <LockProvider>
+        
           <App />
-        </LockProvider>
+        
       </SettingsProvider>
     </ErrorBoundary>
   </StrictMode>
