@@ -3,7 +3,7 @@ import Hero from './Hero.jsx';
 import Icon from './Icon.jsx';
 import { useInbox } from '../lib/inbox.js';
 
-export default function WelcomeHero({ active, onInbox, compact }) {
+export default function WelcomeHero({ active, onInbox }) {
   const { unread } = useInbox();
   const bell = onInbox && (
     <button className="hchip bell" aria-label={`الإشعارات، غير المقروء ${unread}`} onClick={onInbox}>
@@ -13,7 +13,7 @@ export default function WelcomeHero({ active, onInbox, compact }) {
   );
   return (
     <Hero extra={bell} title="علاماتي لايت" bar={1} showLogo active={active} sig="welcome">
-      <div className={'hh hh-home' + (compact ? ' compact' : '')}>
+      <div className="hh hh-home">
         <div className="logo"><img src={logo} alt="" draggable="false" /></div>
         <div>
           <span className="lead">أهلاً بكم في تطبيق</span>

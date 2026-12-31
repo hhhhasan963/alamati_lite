@@ -6,7 +6,7 @@ import Greeting from '../components/Greeting.jsx';
 export default function Home({ student, onOpenGrades, onInbox, switcher, active }) {
   return (
     <main className="screen">
-      <WelcomeHero compact={!!student} active={active} onInbox={onInbox} />
+      <WelcomeHero active={active} onInbox={onInbox} />
       <Greeting student={student} />
       <section className="student big">
         <div className="avatar" aria-hidden="true">{student.name.trim()[0]}</div>
