@@ -73,7 +73,7 @@ export const ownStudent = () => {
 
 export async function getBinding() {
   const r = await direct('app_binding');
-  const b = r.status === 'ok' ? { departmentId: r.department_id, universityId: String(r.university_id), name: r.name } : null;
+  const b = r.status === 'ok' ? { departmentId: r.department_id, universityId: String(r.university_id), name: r.name, linked: !!r.linked } : null;
   try {
     if (b) localStorage.setItem(OWN, JSON.stringify(b));
   } catch {}
@@ -81,7 +81,6 @@ export async function getBinding() {
 }
 
 // فك ربط هذا الجهاز (مؤقت: من الإعدادات)
-export const releaseDevice = () => call('release');
 
 // ---- حساب البريد الاختياري ----
 // ربط حساب البريد بالطالب المربوط بهذا الجهاز. status: ok | anonymous | no_binding | account_other

@@ -19,6 +19,7 @@ import LicenseSheet from './components/LicenseSheet.jsx';
 import logo from './assets/logo.png';
 import { FACULTIES, findDepartment, loadCatalog } from './data/faculties.js';
 import { BoundNotice, SwitchPrompt } from './components/BoundSheets.jsx';
+import Sheet from './components/Sheet.jsx';
 import UpdateGate from './components/UpdateGate.jsx';
 import NoticeSheet from './components/NoticeSheet.jsx';
 import PushPrompt from './components/PushPrompt.jsx';
@@ -89,6 +90,13 @@ export default function App() {
   const online = useOnline();
   const [pending, setPending] = useState(null); // نتيجة بانتظار تأكيد ربط الجهاز بالطالب
   const [licenseSheet, setLicenseSheet] = useState(null); // { reason }
+  // طالب الجهاز مرتبط ببريد والمستخدم دون بريد (بعد إعادة التثبيت مثلاً): نذكّره بالدخول
+  const [askLogin, setAskLogin] = useState(() => localStorage.getItem('alamati-lite.ask-login.v1') === '1');
+  const markAskLogin = (on) => {
+    if (on) localStorage.setItem('alamati-lite.ask-login.v1', '1');
+    else localStorage.removeItem('alamati-lite.ask-login.v1');
+    setAskLogin(on);
+  };
   const [boundNotice, setBoundNotice] = useState(null); // الرقم المرتبط بالجهاز بعد محاولة بحث عن رقم آخر
   const [switchPrompt, setSwitchPrompt] = useState(null); // عرض الانتقال إلى الرقم المرتبط عند فتح التطبيق
   const [tick, setTick] = useState(0);
@@ -188,6 +196,7 @@ export default function App() {
       const b = await getBinding();
       if (b) {
         setBoundNotice(b);
+        if (b.linked && sessionInfo().anonymous) markAskLogin(true);
         return;
       }
     } catch (e) {
@@ -204,7 +213,11 @@ export default function App() {
     promptedBound.current = true;
     // عند الفشل (دون اتصال مثلاً) نسمح بإعادة المحاولة عند عودة الاتصال
     getBinding().then(
-      (b) => b && setSwitchPrompt(b),
+      (b) => {
+        if (!b) return;
+        setSwitchPrompt(b);
+        if (b.linked && sessionInfo().anonymous) markAskLogin(true);
+      },
       () => {
         promptedBound.current = false;
       },
@@ -529,6 +542,7 @@ export default function App() {
   };
   const onSignedIn = async () => {
     closeAuth();
+    markAskLogin(false);
     setAcct(sessionInfo());
     await syncAccount();
   };
@@ -806,6 +820,17 @@ export default function App() {
         onLinked={onSignedIn}
         onLoggedIn={onSignedIn}
       />
+      <Sheet
+        open={askLogin && acct.anonymous && authSeen && !booting && !intro && !blocked && !emailSheet && !switchPrompt && !boundNotice}
+        onClose={() => markAskLogin(false)}
+        title="استعد حسابك"
+      >
+        <p className="sheet-msg">هذا الطالب مرتبط ببريد. إن كان بريدك فسجّل دخولك لاستعادة حسابك واشتراكك.</p>
+        <div className="sheet-actions">
+          <button className="primary" onClick={() => { markAskLogin(false); setEmailSheet('auth'); }}>تسجيل الدخول</button>
+          <button className="ghost" onClick={() => markAskLogin(false)}>لاحقاً</button>
+        </div>
+      </Sheet>
       <AccountConflict open={conflict && !blocked} busy={busyConflict} onCancel={signOut} onReplace={onReplaceLink} />
       <NoticeSheet open={!!notice} title={notice?.title} message={notice?.message} onClose={() => setNotice(null)} />
       <CaptchaSheet
