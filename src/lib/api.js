@@ -61,9 +61,23 @@ export async function fetchStudent(id, facultyName, department, departmentId, si
 }
 
 // الطالب المرتبط بهذا الجهاز على السيرفر: null إن لم يكن مرتبطاً
+const OWN = 'alamati-lite.own.v1';
+// طالب هذا الجهاز محفوظاً محلياً، ليعمل مسح طلاب الاشتراك دون إنترنت
+export const ownStudent = () => {
+  try {
+    return JSON.parse(localStorage.getItem(OWN) || 'null');
+  } catch {
+    return null;
+  }
+};
+
 export async function getBinding() {
   const r = await direct('app_binding');
-  return r.status === 'ok' ? { departmentId: r.department_id, universityId: String(r.university_id), name: r.name } : null;
+  const b = r.status === 'ok' ? { departmentId: r.department_id, universityId: String(r.university_id), name: r.name } : null;
+  try {
+    if (b) localStorage.setItem(OWN, JSON.stringify(b));
+  } catch {}
+  return b;
 }
 
 // فك ربط هذا الجهاز (مؤقت: من الإعدادات)

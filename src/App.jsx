@@ -36,7 +36,7 @@ import { useOnline } from './hooks/useOnline.js';
 import { useToast } from './hooks/useToast.js';
 import * as gate from './lib/refreshGate.js';
 import { checkStamp } from './lib/stamp.js';
-import { BoundError, LimitError, OfflineError, accountLink, accountRestore, accountUnlink, claimStudent, fetchStudent, getBinding, lookupStudent, requestDeletion } from './lib/api.js';
+import { BoundError, LimitError, OfflineError, accountLink, accountRestore, accountUnlink, claimStudent, fetchStudent, getBinding, lookupStudent, requestDeletion, ownStudent } from './lib/api.js';
 import { errCode, failText } from './lib/errors.js';
 import { createAutoRefresher } from './lib/autoRefresh.js';
 import { newGuestSession, sessionInfo } from './lib/auth.js';
@@ -45,7 +45,7 @@ import { clearCache, loadCache, saveCache } from './lib/cache.js';
 import { handleBack } from './lib/backStack.js';
 import { useSettings } from './lib/SettingsContext.jsx';
 import { clearSelection, loadSelection, saveSelection } from './lib/storage.js';
-import { clearSub, inList, isFull, refreshSub, subState, useSub } from './lib/sub.js';
+import { inList, isFull, purgeExtras, refreshSub, subState, useSub } from './lib/sub.js';
 import AccountConflict from './components/AccountConflict.jsx';
 import StudentSwitcher from './components/StudentSwitcher.jsx';
 import { isFirstLaunch, markLaunched, markOnboarded, needsOnboarding } from './lib/firstRun.js';
@@ -64,6 +64,12 @@ function initial() {
 
 const fmtWait = (s) => (s < 60 ? `${Math.max(1, s)} ثانية` : s < 3600 ? `${Math.ceil(s / 60)} دقيقة` : `${Math.ceil(s / 3600)} ساعة`);
 const limitText = (e) => (e.status === 'blocked_version' ? 'يلزم تحديث التطبيق للمتابعة' : e.status === 'wait' ? `حاول بعد ${fmtWait(e.retryAfter)}` : 'تعذّر إكمال الطلب');
+
+// هل ما زال هذا الطالب هو المختار؟ يمنع ردّاً متأخراً من الظهور أو الحفظ لطالب آخر
+const stillSelected = (studentId, deptId) => {
+  const n = loadSelection();
+  return !!n && n.studentId === String(studentId) && n.faculty.deptIds[n.department] === deptId;
+};
 
 export default function App() {
   const { settings, update } = useSettings();
@@ -91,6 +97,7 @@ export default function App() {
   const [emailSheet, setEmailSheet] = useState(null); // شاشة المتابعة بالبريد: 'auth'
   const full = isFull(useSub());
   const [conflict, setConflict] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [busyConflict, setBusyConflict] = useState(false);
   const [authSeen, setAuthSeen] = useState(() => !!localStorage.getItem('alamati-lite.auth-intro.v1'));
   const closeAuth = () => {
@@ -209,6 +216,7 @@ export default function App() {
   const finishClaim = async (captchaToken) => {
     try {
       const r = await claimStudent(studentId, faculty.name, department, faculty.deptIds[department], captchaToken);
+      if (!stillSelected(studentId, faculty.deptIds[department])) return;
       if (!r) {
         setData({ student: null, fetchedAt: Date.now() });
         setStep('result');
@@ -221,6 +229,7 @@ export default function App() {
       setStep('result');
       setTab('grades');
     } catch (e) {
+      if (!stillSelected(studentId, faculty.deptIds[department])) return;
       if (e instanceof LimitError && e.status === 'captcha_required') {
         setCaptcha(true);
       } else if (e instanceof LimitError) {
@@ -353,6 +362,7 @@ export default function App() {
         const old = dataRef.current?.student ?? null;
         if (!force && old && old.v != null) {
           const v = await checkStamp(deptId);
+          if (!stillSelected(s.studentId, s.faculty.deptIds[s.department])) return;
           if (v !== null && v <= old.v) {
             // لا علامات جديدة في القسم: لا استدعاء للخادم
             const d = { student: old, fetchedAt: Date.now() };
@@ -364,6 +374,7 @@ export default function App() {
           }
         }
         const r = await fetchStudent(s.studentId, s.faculty.name, s.department, deptId, old?.sig);
+        if (!stillSelected(s.studentId, s.faculty.deptIds[s.department])) return;
         if (r?.unchanged) {
           // تغيّرت بصمة القسم لكن علامات هذا الطالب لم تتغير (الخادم ردّ ردّاً صغيراً): محاولة عقيمة تُصعّد التهدئة اليدوية
           const next = old ? { ...old, v: r.v ?? old.v, sig: r.sig ?? old.sig } : old;
@@ -384,6 +395,7 @@ export default function App() {
         } else gate.reset();
         if (!silent) showToast('تم التحديث');
       } catch (e) {
+        if (!stillSelected(s.studentId, s.faculty.deptIds[s.department])) return;
         if (e instanceof BoundError) {
           restart();
           refreshSub();
@@ -524,36 +536,48 @@ export default function App() {
     if (booting || acct.anonymous || synced.current || !online) return;
     syncAccount();
   }, [booting, acct.anonymous, !!student, online]);
+  const backToOwn = () => {
+    const own = ownStudent();
+    if (own && !stillSelected(own.universityId, own.departmentId)) switchStudent({ id: own.universityId, departmentId: own.departmentId });
+  };
+  const backRef = useRef(backToOwn);
+  backRef.current = backToOwn;
+  useEffect(() => {
+    const ended = () => backRef.current();
+    window.addEventListener('alamati:subended', ended);
+    return () => window.removeEventListener('alamati:subended', ended);
+  }, []);
   const signOut = async () => {
     await newGuestSession();
-    clearSub();
+    purgeExtras();
     setConflict(false);
     setAcct(sessionInfo());
     setLinked(null);
     synced.current = false;
-    try {
-      const b = await getBinding();
-      if (b && String(b.universityId) !== String(studentId)) await restoreBound(b);
-    } catch {}
+    backRef.current();
   };
   const onReplaceLink = async () => {
     setBusyConflict(true);
     try {
       await accountUnlink();
-      setLinked(false); // إن فشل الربط الجديد يبقى «إكمال الربط»
+      setLinked(false);
       const r = await accountLink();
       setLinked(linkState(r));
-      showToast(r.status === 'ok' ? 'رُبط بريدك بطالب هذا الجهاز' : 'اضغط «إكمال الربط» لإتمام الربط');
+      if (r.status === 'ok') {
+        setConflict(false);
+        showToast('رُبط بريدك بطالب هذا الجهاز');
+      } else showToast('تعذّر الربط، أعد المحاولة');
     } catch (e) {
-      showToast(errMsg(e, 'تعذّر الربط، حاول من «إكمال الربط»'));
+      showToast(errMsg(e, 'تعذّر الربط، أعد المحاولة أو ألغِ الدخول'));
+    } finally {
+      setBusyConflict(false);
+      refreshSub();
     }
-    setBusyConflict(false);
-    setConflict(false);
-    refreshSub();
   };
   useEffect(() => {
     const out = () => {
-      clearSub();
+      purgeExtras();
+      backRef.current();
       setAcct(sessionInfo());
       setLinked(null);
       synced.current = false;
@@ -763,7 +787,7 @@ export default function App() {
       </div>
 
       <ClaimSheet open={!!pending} student={pending?.preview} sub={pending?.sub} onConfirm={confirmClaim} onCancel={cancelClaim} />
-      <UpdateGate ready={!booting} />
+      <UpdateGate ready={!booting} onBlocked={setBlocked} />
       <PushPrompt
         open={pushPrompt}
         onEnable={() => {
@@ -776,13 +800,13 @@ export default function App() {
         }}
       />
       <AuthScreen
-        open={emailSheet === 'auth' || (!authSeen && !booting && !intro && acct.anonymous)}
+        open={!blocked && (emailSheet === 'auth' || (!authSeen && !booting && !intro && acct.anonymous))}
         intro={emailSheet !== 'auth'}
         onClose={closeAuth}
         onLinked={onSignedIn}
         onLoggedIn={onSignedIn}
       />
-      <AccountConflict open={conflict} busy={busyConflict} onCancel={signOut} onReplace={onReplaceLink} />
+      <AccountConflict open={conflict && !blocked} busy={busyConflict} onCancel={signOut} onReplace={onReplaceLink} />
       <NoticeSheet open={!!notice} title={notice?.title} message={notice?.message} onClose={() => setNotice(null)} />
       <CaptchaSheet
         open={captcha}

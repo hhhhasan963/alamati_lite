@@ -14,7 +14,13 @@ const writeAll = (all) => {
     localStorage.setItem(KEY, JSON.stringify(all));
   } catch {}
 };
-const keyFor = (studentId) => `${loadSelection()?.departmentId}:${studentId}`;
+// الاختيار المحفوظ يرجع اسم القسم، ورقمه من deptIds
+const keyFor = (studentId) => {
+  const s = loadSelection();
+  return `${s?.faculty.deptIds[s.department]}:${studentId}`;
+};
+
+export const cachedCount = () => Object.keys(readAll()).length;
 
 export function saveCache({ studentId, student, fetchedAt }) {
   writeAll({ ...readAll(), [keyFor(studentId)]: { student, fetchedAt } });

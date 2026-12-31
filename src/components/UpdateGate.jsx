@@ -19,7 +19,7 @@ function DownloadButtons({ info }) {
 }
 
 // فحص الإصدار بعد انتهاء شاشة البداية: إجباري (شاشة لا تُغلق) أو اختياري (نافذة تُغلق)
-export default function UpdateGate({ ready }) {
+export default function UpdateGate({ ready, onBlocked }) {
   const [info, setInfo] = useState(null);
   const [closed, setClosed] = useState(false);
 
@@ -48,6 +48,9 @@ export default function UpdateGate({ ready }) {
   }, [ready]);
 
   const blocked = info?.status === 'blocked';
+  useEffect(() => {
+    onBlocked?.(blocked);
+  }, [blocked, onBlocked]);
   useEffect(() => {
     if (!blocked) return undefined;
     let off;

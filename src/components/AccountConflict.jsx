@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 // البريد مرتبط بطالب غير طالب الجهاز: لا يُغلق دون اختيار
 export default function AccountConflict({ open, busy, onCancel, onReplace }) {
   const [sure, setSure] = useState(false);
+  useEffect(() => {
+    if (!open) setSure(false);
+  }, [open]);
   if (!open) return null;
   return createPortal(
     <div className="auth" role="alertdialog" aria-modal="true" aria-label="البريد مرتبط بطالب آخر">
