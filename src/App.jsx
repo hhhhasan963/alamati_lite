@@ -32,6 +32,8 @@ import { INBOX_ENABLED } from './lib/inboxApi.js';
 import { loadInbox, startInbox } from './lib/inbox.js';
 import Inbox from './pages/Inbox.jsx';
 import NotifSettings from './pages/NotifSettings.jsx';
+import Schedule from './pages/Schedule.jsx';
+import { EXAMS_ENABLED } from './lib/examApi.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
 import { useOnline } from './hooks/useOnline.js';
 import { useToast } from './hooks/useToast.js';
@@ -479,6 +481,7 @@ export default function App() {
       onTap: (e) => {
         const data = e?.notification?.data;
         openPushUrl(data?.url);
+        if (EXAMS_ENABLED && data?.page === 'schedule') return setTab('schedule');
         if (isMessage(data)) {
           if (INBOX_ENABLED) setTab('inbox');
           return;
@@ -622,6 +625,10 @@ export default function App() {
       const s = state.current;
       if (s.booting) return true;
       if (handleBack()) return true;
+      if (s.tab === 'schedule') {
+        s.setTab('home');
+        return true;
+      }
       if (s.tab === 'notifset') {
         s.setTab('inbox');
         return true;
@@ -698,7 +705,7 @@ export default function App() {
             {step === 'searching' && <Searching onBack={goHome} active={homeOn} faculty={faculty} department={department} />}
             {step === 'result' &&
               (student ? (
-                <Home student={student} active={homeOn} switcher={<StudentSwitcher current={studentId} onSwitch={switchStudent} onAdd={addSubStudent} />} onInbox={openInbox} onOpenGrades={() => go('grades')} />
+                <Home student={student} active={homeOn} onSchedule={EXAMS_ENABLED ? () => setTab('schedule') : undefined} switcher={<StudentSwitcher current={studentId} onSwitch={switchStudent} onAdd={addSubStudent} />} onInbox={openInbox} onOpenGrades={() => go('grades')} />
               ) : (
                 <NotFound
                   active={homeOn}
@@ -779,6 +786,11 @@ export default function App() {
             />
           </div>
 
+          {EXAMS_ENABLED && student && tab === 'schedule' && (
+            <div className="pane">
+              <Schedule key={studentId} student={student} active onBack={goHome} onToast={showToast} />
+            </div>
+          )}
           {INBOX_ENABLED && (
             <>
               <div className="pane" hidden={tab !== 'inbox'}>
@@ -856,7 +868,7 @@ export default function App() {
         }}
       />
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} account={acct} onLinkEmail={() => setEmailSheet('auth')} onClose={() => setLicenseSheet(null)} onToast={showToast} />
-      <TabBar tab={tab === 'privacy' ? 'settings' : tab === 'inbox' || tab === 'notifset' ? 'home' : tab} onTab={go} />
+      <TabBar tab={tab === 'privacy' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'schedule' ? 'home' : tab} onTab={go} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
       {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 2000 : 1000} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}

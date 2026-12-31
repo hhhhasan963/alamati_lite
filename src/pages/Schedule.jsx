@@ -1,0 +1,99 @@
+import { useEffect, useState } from 'react';
+import Hero, { HeroText } from '../components/Hero.jsx';
+import { fetchSchedule, savePicked } from '../lib/examApi.js';
+import { shareCalendar, shareImage } from '../lib/examExport.js';
+import { current, isPass, passMarkFor } from '../lib/grades.js';
+
+const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const at = (s) => new Date(`${s.date}T${s.time || '00:00'}`);
+const daysLeft = (s) => Math.round((new Date(`${s.date}T00:00`) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+const left = (n) => (n < 0 ? 'انتهى' : n === 0 ? 'اليوم' : n === 1 ? 'غداً' : `بعد ${n} يوم`);
+
+export default function Schedule({ student, active, onBack, onToast }) {
+  const key = 'alamati-lite.schedule.v1:' + student.id + ':' + student.department;
+  const [data, setData] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key));
+    } catch {
+      return null;
+    }
+  });
+  const [picking, setPicking] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const keep = (d) => {
+    setData(d);
+    localStorage.setItem(key, JSON.stringify(d));
+  };
+  useEffect(() => {
+    if (!active) return;
+    fetchSchedule().then((d) => { keep(d); setFailed(false); }, () => setFailed(true));
+  }, [active]);
+
+  const exam = data?.mode !== 'classes';
+  const title = exam ? 'برنامج الامتحان' : 'برنامج الدوام';
+  const pass = passMarkFor(student.faculty);
+  const passed = new Set(current(student).filter((c) => isPass(c, pass)).map((c) => c.name));
+  const open = (data?.courses || []).filter((c) => !passed.has(c.name));
+  const rows = (data?.slots || [])
+    .filter((s) => data.picked.includes(s.course_id) && open.some((c) => c.id === s.course_id))
+    .map((s) => ({ ...s, id: s.course_id, name: open.find((c) => c.id === s.course_id).name }))
+    .sort((a, b) => (exam ? at(a) - at(b) : a.day - b.day || String(a.time).localeCompare(b.time)));
+  const clash = (r) => rows.some((x) => x !== r && x.time === r.time && (exam ? x.date === r.date : x.day === r.day));
+  const info = (r) => [exam ? `${DAYS[at(r).getDay()]} ${r.date.split('-').reverse().join('/')}` : DAYS[r.day], r.time?.slice(0, 5), r.room && `القاعة ${r.room}`].filter(Boolean).join(' · ');
+  const next = exam && rows.find((r) => daysLeft(r) >= 0);
+  const save = async () => {
+    try {
+      await savePicked(picking);
+      keep({ ...data, picked: picking });
+      setPicking(null);
+    } catch {
+      onToast('تعذّر الحفظ، تحقق من الاتصال');
+    }
+  };
+  const share = (fn) => fn(title, rows.map((r) => ({ ...r, info: info(r) }))).catch(() => onToast('تعذّرت المشاركة'));
+
+  return (
+    <main className="screen">
+      <Hero onBack={picking ? () => setPicking(null) : onBack} title={title} active={active} sig={title + rows.length}>
+        <HeroText title={picking ? 'اختر موادك' : title} sub={picking ? 'مواد قسمك غير الناجحة' : student.department} />
+      </Hero>
+      {failed && <p className="nbx-note">تعذّر التحديث. المعروض آخر نسخة محفوظة.</p>}
+      {picking ? (
+        <>
+          {open.map((c) => (
+            <label className="nbx-card nbx-opt" key={c.id}>
+              <span>{c.name}</span>
+              <input type="checkbox" checked={picking.includes(c.id)} onChange={(e) => setPicking(e.target.checked ? [...picking, c.id] : picking.filter((i) => i !== c.id))} />
+            </label>
+          ))}
+          <button className="primary" onClick={save}>حفظ ({picking.length})</button>
+        </>
+      ) : (
+        <>
+          {next && (
+            <section className="nbx-card unread">
+              <small>أقرب امتحان</small>
+              <h3>{next.name}</h3>
+              <p>{left(daysLeft(next))}</p>
+            </section>
+          )}
+          {!rows.length && <p className="nbx-note">{data?.slots.length ? 'اختر موادك لعرض مواعيدها.' : 'لم يُنشر البرنامج بعد.'}</p>}
+          {rows.map((r, i) => (
+            <article className="nbx-card" key={i}>
+              <h3>{r.name}</h3>
+              <p>{info(r)}</p>
+              <small>{clash(r) ? 'تعارض في الموعد' : exam ? left(daysLeft(r)) : ''}</small>
+            </article>
+          ))}
+          <button className="primary" disabled={!data} onClick={() => setPicking(data.picked)}>إضافة أو إزالة مواد</button>
+          {rows.length > 0 && (
+            <div className="nbx-row">
+              <button className="ghost" onClick={() => share(shareImage)}>مشاركة صورة</button>
+              {exam && <button className="ghost" onClick={() => share(shareCalendar)}>إضافة للتقويم</button>}
+            </div>
+          )}
+        </>
+      )}
+    </main>
+  );
+}
