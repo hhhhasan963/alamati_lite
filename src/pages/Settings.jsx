@@ -18,7 +18,7 @@ export default function Settings({ account = { email: null, anonymous: true }, o
   return (
     <main className="screen">
       <Hero onBack={onBack} title="الإعدادات" active={active} sig="settings">
-        <HeroText title="الإعدادات" sub="المظهر والبيانات وحول التطبيق" />
+        <HeroText title="الإعدادات" sub="حسابك والمظهر وحول التطبيق" />
       </Hero>
 
       <section className="group">
@@ -45,24 +45,24 @@ export default function Settings({ account = { email: null, anonymous: true }, o
 
       <section className="group">
         <h3>الحساب والاشتراك</h3>
-        <button className="row" onClick={onOpenLicense}>
-          <div>
-            <b>الاشتراك</b>
-            <small>
-              {account.anonymous
-                ? 'سجّل بريدك لتتمكن من الاشتراك'
-                : sub.status === 'active'
-                  ? `فعّال حتى ${sub.expires?.slice(0, 10) || '—'} · الطلاب ${sub.count} من ${sub.max}`
-                  : sub.status === 'expired' ? 'انتهى الاشتراك' : sub.status === 'revoked' ? 'أُلغي الاشتراك' : 'لا يوجد اشتراك: طالب واحد'}
-            </small>
-          </div>
-        </button>
         {account.anonymous ? (
           <>
             <button className="row" onClick={onLinkEmail}>
               <div>
                 <b>المتابعة بالبريد</b>
                 <small>لا تفقد حسابك عند تغيير الجوال</small>
+              </div>
+            </button>
+    <button className="row" onClick={onOpenLicense}>
+              <div>
+                <b>الاشتراك</b>
+                <small>
+                  {account.anonymous
+                    ? 'سجّل بريدك لتتمكن من الاشتراك'
+                    : sub.status === 'active'
+                      ? <>فعّال حتى <bdi dir="ltr">{sub.expires?.slice(0, 10) || '—'}</bdi> · الطلاب {sub.count} من {sub.max}</>
+                      : sub.status === 'expired' ? 'انتهى الاشتراك' : sub.status === 'revoked' ? 'أُلغي الاشتراك' : 'لا يوجد اشتراك: طالب واحد'}
+                </small>
               </div>
             </button>
           </>
@@ -77,6 +77,18 @@ export default function Settings({ account = { email: null, anonymous: true }, o
                 <Icon name="copy" size={18} />
               </button>
             </div>
+    <button className="row" onClick={onOpenLicense}>
+              <div>
+                <b>الاشتراك</b>
+                <small>
+                  {account.anonymous
+                    ? 'سجّل بريدك لتتمكن من الاشتراك'
+                    : sub.status === 'active'
+                      ? <>فعّال حتى <bdi dir="ltr">{sub.expires?.slice(0, 10) || '—'}</bdi> · الطلاب {sub.count} من {sub.max}</>
+                      : sub.status === 'expired' ? 'انتهى الاشتراك' : sub.status === 'revoked' ? 'أُلغي الاشتراك' : 'لا يوجد اشتراك: طالب واحد'}
+                </small>
+              </div>
+            </button>
             {hasSaved && linked === false && (
               <button className="row" onClick={onFinishLink}>
                 <div>

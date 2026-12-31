@@ -19,3 +19,12 @@
 .auth-back{align-self:flex-start}
 .auth .auth-skip{border:2px solid var(--brand);font-weight:700}
 .auth-note{display:flex;flex-direction:column;border:1px solid var(--accent);border-radius:14px;padding:12px;text-align:start;font-size:.9rem}
+.hh.hh-home.compact{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:12px;padding-top:44px;min-height:0}
+.hh.hh-home.compact .logo{width:52px;height:52px;margin:0;flex:none}
+.hh.hh-home.compact .logo img{width:100%;height:100%}
+.hh.hh-home.compact .lead,.hh.hh-home.compact p{display:none}
+.hh.hh-home.compact h1{font-size:1.35rem;margin:0}
+.pfields{display:grid;gap:10px;margin-bottom:12px}
+.pfields label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+.pfields input,.pfields select{font:inherit;font-size:1rem;min-height:48px;box-sizing:border-box;width:100%;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.pfields input:disabled{opacity:.65;-webkit-text-fill-color:currentColor}

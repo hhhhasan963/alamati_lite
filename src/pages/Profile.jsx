@@ -6,6 +6,7 @@ import { ConfirmSheet } from '../components/Sheet.jsx';
 import { current, fmt, gradeOf, passMarkFor, stats } from '../lib/grades.js';
 import { ago, stamp } from '../lib/time.js';
 import { copyText } from '../lib/clipboard.js';
+import ProfileFields from '../components/ProfileFields.jsx';
 
 // الملف الشخصي: بيانات الطالب المسجَّل + ملخص أكاديمي + تسجيل الخروج (نسيان الطالب)
 export default function Profile({ selection, student, fetchedAt, onOpenGrades, onSignOut, onToast, onBack, onInbox, canChange = true, active }) {
@@ -41,7 +42,7 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
         <HeroText
           badge={`${selection.faculty.name} · ${selection.department}`}
           title={student ? student.name : 'طالب بدون علامات'}
-          sub={student ? student.year : 'لم يتم العثور على علامات'}
+          sub={student ? undefined : 'لم يتم العثور على علامات'}
           meta={
             <button onClick={copy} aria-label="نسخ الرقم الجامعي">
               الرقم الجامعي <bdi dir="ltr">{selection.studentId}</bdi> <Icon name="copy" size={15} />
@@ -51,6 +52,8 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
       </Hero>
 
       {student && onInbox && <button className="ghost" onClick={onInbox}>🔔 الإشعارات</button>}
+
+      {student && <ProfileFields student={student} selection={selection} />}
 
       {student ? (
         <>

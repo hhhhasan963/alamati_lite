@@ -87,7 +87,7 @@ export default function AuthScreen({ open, intro, onClose, onLinked, onLoggedIn 
     }
   };
   const verify = async () => {
-    if (code.length < 6 || busy) return;
+    if (code.length < 8 || busy) return;
     setBusy(true);
     setErr('');
     try {
@@ -107,7 +107,7 @@ export default function AuthScreen({ open, intro, onClose, onLinked, onLoggedIn 
   };
 
   return createPortal(
-    <div className={'auth' + (typing ? ' typing' : '')} ref={box} role="dialog" aria-modal="true" aria-label="المتابعة بالبريد">
+    <div className={'auth' + (typing ? ' typing' : '')} ref={box} role="dialog" onMouseDown={(e) => e.target.closest('button') && e.preventDefault()} aria-modal="true" aria-label="المتابعة بالبريد">
       {!intro && <button className="linkbtn auth-back" onClick={onClose}>رجوع</button>}
       {step === 'email' ? (
         <>
@@ -125,10 +125,10 @@ export default function AuthScreen({ open, intro, onClose, onLinked, onLoggedIn 
         <>
           <h2>أدخل رمز التأكيد</h2>
           <p>أرسلنا رمزاً إلى <bdi dir="ltr">{clean}</bdi></p>
-          <input className="mailinput code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={10} aria-label="رمز التأكيد" placeholder="000000" value={code} autoFocus {...field}
+          <input className="mailinput code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={8} aria-label="رمز التأكيد" placeholder="00000000" value={code} autoFocus {...field}
             onChange={(e) => { setCode(e.target.value.replace(/\D/g, '')); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && verify()} />
           {err && <p className="lic-err" role="alert">{err}</p>}
-          <button className="primary" onClick={verify} disabled={busy || code.length < 6}>{busy ? 'جاري التحقق...' : 'تأكيد'}</button>
+          <button className="primary" onClick={verify} disabled={busy || code.length < 8}>{busy ? 'جاري التحقق...' : 'تأكيد'}</button>
           <button className="linkbtn" onClick={send} disabled={busy || wait > 0}>{wait > 0 ? `إعادة إرسال الرمز بعد ${wait} ثانية` : 'إعادة إرسال الرمز'}</button>
           <div className="auth-note">
             <b>لم يصلك الرمز؟</b>
