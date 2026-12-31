@@ -776,11 +776,6 @@ export default function App() {
               onToast={showToast}
               fetchedAt={data?.fetchedAt}
               hasSaved={registered}
-              onClearData={() => {
-                restart();
-                clearCache();
-                showToast('تم مسح البيانات المحفوظة');
-              }}
             />
           </div>
 

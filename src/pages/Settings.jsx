@@ -10,15 +10,9 @@ import { useSub } from '../lib/sub.js';
 import { copyText } from '../lib/clipboard.js';
 
 
-const maskEmail = (e) => {
-  const [u = '', d = ''] = String(e || '').split('@');
-  return `${u.slice(0, 1)}***@${d}`;
-};
-
-export default function Settings({ account = { email: null, anonymous: true }, onLinkEmail, onLogout, linked, onFinishLink, fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onClearData, onRequestDeletion, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
+export default function Settings({ account = { email: null, anonymous: true }, onLinkEmail, onLogout, linked, onFinishLink, fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onRequestDeletion, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
   const { settings, update } = useSettings();
   const sub = useSub();
-  const [confirm, setConfirm] = useState(false);
   const [del, setDel] = useState(false);
 
   return (
@@ -50,7 +44,19 @@ export default function Settings({ account = { email: null, anonymous: true }, o
       </section>
 
       <section className="group">
-        <h3>حسابك</h3>
+        <h3>الحساب والاشتراك</h3>
+        <button className="row" onClick={onOpenLicense}>
+          <div>
+            <b>الاشتراك</b>
+            <small>
+              {account.anonymous
+                ? 'سجّل بريدك لتتمكن من الاشتراك'
+                : sub.status === 'active'
+                  ? `فعّال حتى ${sub.expires?.slice(0, 10) || '—'} · الطلاب ${sub.count} من ${sub.max}`
+                  : sub.status === 'expired' ? 'انتهى الاشتراك' : sub.status === 'revoked' ? 'أُلغي الاشتراك' : 'لا يوجد اشتراك: طالب واحد'}
+            </small>
+          </div>
+        </button>
         {account.anonymous ? (
           <>
             <button className="row" onClick={onLinkEmail}>
@@ -65,7 +71,7 @@ export default function Settings({ account = { email: null, anonymous: true }, o
             <div className="row">
               <div>
                 <b>بريدك</b>
-                <small dir="ltr">{maskEmail(account.email)}</small>
+                <small dir="ltr">{account.email}</small>
               </div>
               <button className="iconbtn sm" aria-label="نسخ البريد" onClick={async () => onToast((await copyText(account.email)) ? 'تم نسخ البريد' : 'تعذّر النسخ')}>
                 <Icon name="copy" size={18} />
@@ -83,6 +89,12 @@ export default function Settings({ account = { email: null, anonymous: true }, o
               <div>
                 <b>تسجيل الخروج</b>
                 <small>يبقى بريدك مرتبطاً بطالبه</small>
+              </div>
+            </button>
+            <button type="button" className="row danger" onClick={() => setDel(true)}>
+              <div>
+                <b>طلب حذف الحساب</b>
+                <small>نتواصل معك على بريدك</small>
               </div>
             </button>
           </>
@@ -108,11 +120,6 @@ export default function Settings({ account = { email: null, anonymous: true }, o
           </div>
         </section>
       )}
-
-      <section className="group">
-        <h3>للتجربة</h3>
-        {!account.anonymous && <button type="button" className="ghost danger" onClick={() => setDel(true)}>طلب حذف الحساب</button>}
-      </section>
 
       <ConfirmSheet
         open={del}
@@ -148,28 +155,6 @@ export default function Settings({ account = { email: null, anonymous: true }, o
             <small>{fetchedAt ? stamp(fetchedAt) : 'لا توجد بيانات محفوظة'}</small>
           </div>
         </div>
-        <button className="row danger" onClick={() => setConfirm(true)} disabled={!hasSaved}>
-          <div>
-            <b>مسح البيانات المحفوظة</b>
-            <small>الرقم الجامعي والنسخة المخزّنة على هذا الجهاز</small>
-          </div>
-        </button>
-      </section>
-
-      <section className="group" aria-labelledby="sub-h">
-        <h3 id="sub-h">الاشتراك</h3>
-        <button className="row" onClick={onOpenLicense}>
-          <div>
-            <b>الحالة</b>
-            <small>
-              {account.anonymous
-                ? 'سجّل بريدك لتتمكن من الاشتراك'
-                : sub.status === 'active'
-                  ? `فعّال حتى ${sub.expires?.slice(0, 10) || '—'} · الطلاب ${sub.count} من ${sub.max}`
-                  : sub.status === 'expired' ? 'انتهى الاشتراك' : sub.status === 'revoked' ? 'أُلغي الاشتراك' : 'لا يوجد اشتراك: طالب واحد'}
-            </small>
-          </div>
-        </button>
       </section>
 
       <section className="group">
@@ -189,17 +174,6 @@ export default function Settings({ account = { email: null, anonymous: true }, o
         <div className="row"><span>الإصدار</span><b dir="ltr">{APP_VERSION}</b></div>
       </section>
 
-      <ConfirmSheet
-        open={confirm}
-        title="مسح البيانات المحفوظة؟"
-        message="سيُحذف الرقم الجامعي والنسخة المحفوظة من هذا الجهاز. إعدادات المظهر والخط تبقى، وكذلك ارتباط الجهاز بالطالب (لا يُمسح من هنا)."
-        confirmLabel="نعم، امسح"
-        onClose={() => setConfirm(false)}
-        onConfirm={() => {
-          setConfirm(false);
-          onClearData();
-        }}
-      />
     </main>
   );
 }
