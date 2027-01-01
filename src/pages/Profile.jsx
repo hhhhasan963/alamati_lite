@@ -98,7 +98,7 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
       <ConfirmSheet
         open={confirm}
         title="تغيير الطالب؟"
-        message="سيتم حذف الرقم الجامعي والنسخة المحفوظة من هذا الجهاز وتبدأ من اختيار الكلية. تنبيه: ارتباط الجهاز بهذا الطالب يبقى، فلن تستطيع عرض علامات طالب آخر إلا بعد الاشتراك."
+        message="سيتم حذف الرقم الجامعي والنسخة المحفوظة من هذا الجهاز وتبدأ من اختيار الكلية. تنبيه: يبقى جوالك مرتبطاً برقمك، فيمكنك البحث عن علاماتك فقط."
         confirmLabel="نعم، غيّر الطالب"
         onClose={() => setConfirm(false)}
         onConfirm={() => {

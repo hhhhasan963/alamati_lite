@@ -3,7 +3,7 @@ import LatestNotice from '../components/LatestNotice.jsx';
 import Greeting from '../components/Greeting.jsx';
 
 // الصفحة الرئيسية بعد تسجيل الطالب
-export default function Home({ student, onOpenGrades, onInbox, onSchedule, switcher, active }) {
+export default function Home({ student, onOpenGrades, onInbox, onSchedule, onFriends, active }) {
   return (
     <main className="screen">
       <WelcomeHero active={active} onInbox={onInbox} />
@@ -17,7 +17,7 @@ export default function Home({ student, onOpenGrades, onInbox, onSchedule, switc
       </section>
       <button className="primary" onClick={onOpenGrades}>عرض علاماتي</button>
       {onSchedule && <button className="ghost" onClick={onSchedule}>برنامج الامتحان والدوام</button>}
-      {switcher}
+      {onFriends && <button className="ghost" onClick={onFriends}>علامات أصدقائك</button>}
       {onInbox && <LatestNotice onOpen={onInbox} />}
     </main>
   );

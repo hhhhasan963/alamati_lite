@@ -30,6 +30,7 @@ export const inList = (x) => state.status === 'active' && state.list.some((s) =>
 export function purgeExtras() {
   const own = ownStudent();
   set(EMPTY);
+  localStorage.removeItem('alamati-lite.friends.v1');
   if (own) pruneCache(`${own.departmentId}:${own.universityId}`);
   else if (cachedCount() > 1) pruneCache(null);
 }

@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import Hero, { HeroText } from '../components/Hero.jsx';
 import { loadInbox, read, remove, useInbox } from '../lib/inbox.js';
 import { TYPES, typeName } from '../lib/notifTypes.js';
-import { openPushUrl } from '../lib/pushData.js';
+import { isSubscriptionNotice, openPushUrl } from '../lib/pushData.js';
 
 const when = (at) => {
   const d = new Date(at);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-u-nu-latn', { day: 'numeric', month: 'long' });
 };
 
-export default function Inbox({ active, onBack, onSettings, onOpenGrades }) {
+export default function Inbox({ active, onBack, onSettings, onOpenGrades, onOpenSubscription }) {
   const { items, unread, failed } = useInbox();
   const [filter, setFilter] = useState('all');
   const [confirm, setConfirm] = useState(null);
@@ -34,7 +34,15 @@ export default function Inbox({ active, onBack, onSettings, onOpenGrades }) {
       {failed && <p className="nbx-note">تعذّر التحديث. المعروض آخر نسخة محفوظة.</p>}
       {!list.length && <p className="nbx-note">لا توجد إشعارات.</p>}
       {list.map((x) => (
-        <article key={x.id} className={'nbx-card' + (x.read ? '' : ' unread')}>
+        <article
+          key={x.id}
+          className={'nbx-card' + (x.read ? '' : ' unread')}
+          onClick={(e) => {
+            if (e.target.closest('button') || !isSubscriptionNotice(x, x.title)) return;
+            read(x.id);
+            onOpenSubscription();
+          }}
+        >
           <small>{typeName(x.type)} · {when(x.at)} · {x.read ? 'مقروء' : 'جديد'}</small>
           <h3>{x.title}</h3>
           <p>{x.body}</p>

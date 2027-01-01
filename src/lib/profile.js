@@ -1,6 +1,7 @@
 // تعديلات الطالب على ملفه (الاسم والكنية والسنة)، محفوظة على الجهاز لكل طالب
 import { useSyncExternalStore } from 'react';
 import { loadSelection } from './storage.js';
+import { yearName } from './api.js';
 
 const KEY = 'alamati-lite.profile.v1';
 let all = {};
@@ -36,4 +37,10 @@ export function yearOptions(student, faculty = '') {
   const base = Math.max(1, ...(student?.subjects || []).map((s) => s.year || 0));
   const total = Math.max(base, /كهرب|مدني/.test(faculty) ? 5 : 4);
   return Array.from({ length: total - base + 1 }, (_, i) => base + i);
+}
+
+// الطالب كما يُعرض: بالسنة التي اختارها في ملفه
+export function useShownStudent(student) {
+  const { year } = useProfile(student);
+  return yearOptions(student, student?.faculty).includes(year) ? { ...student, year: yearName(year) } : student;
 }

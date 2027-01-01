@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useShownStudent } from '../lib/profile.js';
 import Hero, { HeroChip } from '../components/Hero.jsx';
 import ScoreRing from '../components/ScoreRing.jsx';
 import CourseCard from '../components/CourseCard.jsx';
@@ -24,7 +25,8 @@ const SORTS = [
 ];
 
 // صفحة عرض علامات الطالب: بطاقة الطالب + المعدل + الفصول + بحث/تصفية/ترتيب + مشاركة + تحديث
-export default function Result({ student, fetchedAt, refreshing, online, active, onRefresh, onBack, onNewSearch, onToast }) {
+export default function Result({ student: raw, fetchedAt, refreshing, online, active, onRefresh, onBack, onNewSearch, onToast, heading = 'علاماتي' }) {
+  const student = useShownStudent(raw);
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('default');
   const [q, setQ] = useState('');
@@ -84,7 +86,7 @@ export default function Result({ student, fetchedAt, refreshing, online, active,
         }
       >
         <span className="badge">{student.faculty}</span>
-        <h1 data-bar="1">علاماتي</h1>
+        <h1 data-bar="1">{heading}</h1>
         <strong className="bname" data-bar="2">{student.name}</strong>
         <p>{student.year}</p>
         <span className="bsub" data-bar="3">{student.department} - <bdi dir="ltr">{student.id}</bdi></span>

@@ -60,7 +60,7 @@ export default function Settings({ account = { email: null, anonymous: true }, o
                   {account.anonymous
                     ? 'سجّل بريدك لتتمكن من الاشتراك'
                     : sub.status === 'active'
-                      ? <>فعّال حتى <bdi dir="ltr">{sub.expires?.slice(0, 10) || '—'}</bdi> · الطلاب {sub.count} من {sub.max}</>
+                      ? <>فعّال حتى <bdi dir="ltr">{sub.expires?.slice(0, 10) || '—'}</bdi> · أصدقاؤك {Math.max(0, sub.count - 1)} من {sub.max - 1}</>
                       : sub.status === 'expired' ? 'انتهى الاشتراك' : sub.status === 'revoked' ? 'أُلغي الاشتراك' : 'لا يوجد اشتراك: طالب واحد'}
                 </small>
               </div>
@@ -84,7 +84,7 @@ export default function Settings({ account = { email: null, anonymous: true }, o
                   {account.anonymous
                     ? 'سجّل بريدك لتتمكن من الاشتراك'
                     : sub.status === 'active'
-                      ? <>فعّال حتى <bdi dir="ltr">{sub.expires?.slice(0, 10) || '—'}</bdi> · الطلاب {sub.count} من {sub.max}</>
+                      ? <>فعّال حتى <bdi dir="ltr">{sub.expires?.slice(0, 10) || '—'}</bdi> · أصدقاؤك {Math.max(0, sub.count - 1)} من {sub.max - 1}</>
                       : sub.status === 'expired' ? 'انتهى الاشتراك' : sub.status === 'revoked' ? 'أُلغي الاشتراك' : 'لا يوجد اشتراك: طالب واحد'}
                 </small>
               </div>

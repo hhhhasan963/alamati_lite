@@ -26,7 +26,8 @@ import PushPrompt from './components/PushPrompt.jsx';
 import { disablePush, enablePush, ensureChannels, pushStep, pushSupported, syncPush, watchPush } from './lib/push.js';
 import CaptchaSheet from './components/CaptchaSheet.jsx';
 import { APP_VERSION } from './version.js';
-import { isMessage, openPushUrl } from './lib/pushData.js';
+import { isMessage, isSubscriptionNotice, openPushUrl } from './lib/pushData.js';
+import Subscription from './pages/Subscription.jsx';
 import { maybePing } from './lib/ping.js';
 import { INBOX_ENABLED } from './lib/inboxApi.js';
 import { loadInbox, startInbox } from './lib/inbox.js';
@@ -48,9 +49,9 @@ import { clearCache, loadCache, saveCache } from './lib/cache.js';
 import { handleBack } from './lib/backStack.js';
 import { useSettings } from './lib/SettingsContext.jsx';
 import { clearSelection, loadSelection, saveSelection } from './lib/storage.js';
-import { inList, isFull, purgeExtras, refreshSub, subState, useSub } from './lib/sub.js';
+import { inList, purgeExtras, refreshSub, subState, useSub } from './lib/sub.js';
 import AccountConflict from './components/AccountConflict.jsx';
-import StudentSwitcher from './components/StudentSwitcher.jsx';
+import Friends from './pages/Friends.jsx';
 import { isFirstLaunch, markLaunched, markOnboarded, needsOnboarding } from './lib/firstRun.js';
 
 const SEARCH_MS = 3000; // مدة «جاري البحث» عند أول بحث
@@ -105,7 +106,8 @@ export default function App() {
   const [notice, setNotice] = useState(null); // { title, message }
   const [captcha, setCaptcha] = useState(false);
   const [emailSheet, setEmailSheet] = useState(null); // شاشة المتابعة بالبريد: 'auth'
-  const full = isFull(useSub());
+  const subNow = useSub();
+  const full = subNow.status === 'active'; // المشترك لا يبدّل طالبه الأساسي
   const [conflict, setConflict] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [busyConflict, setBusyConflict] = useState(false);
@@ -319,30 +321,6 @@ export default function App() {
     revertSelection();
   };
 
-  // ---- طلاب الاشتراك: التبديل (يعرض النسخة المحفوظة فوراً) والإضافة
-  const switchStudent = async (s) => {
-    const found = await findDepartment(s.departmentId);
-    if (!found) return showToast('تعذّر تحميل الكليات، حاول مرة أخرى');
-    saveSelection({ facultyId: found.faculty.id, departmentId: s.departmentId, studentId: s.id });
-    const cache = loadCache(s.id);
-    setFaculty(found.faculty);
-    setDepartment(found.department);
-    setStudentId(s.id);
-    setData(cache);
-    setRegistered(true);
-    const offline = navigator.onLine === false && cache;
-    setStep(offline ? 'result' : 'searching'); // المتصل يمر بـ claim كالمعتاد
-    setTick((t) => t + 1);
-    setTab(offline ? 'grades' : 'home');
-  };
-  const addSubStudent = () => {
-    clearSelection();
-    setRegistered(false);
-    setData(null);
-    setStudentId('');
-    setStep('faculty');
-    setTab('home');
-  };
   useEffect(() => {
     if (!booting) refreshSub();
   }, [booting]);
@@ -481,6 +459,7 @@ export default function App() {
       onTap: (e) => {
         const data = e?.notification?.data;
         openPushUrl(data?.url);
+        if (isSubscriptionNotice(data, e?.notification?.title)) return setTab('subscription');
         if (EXAMS_ENABLED && data?.page === 'schedule') return setTab('schedule');
         if (isMessage(data)) {
           if (INBOX_ENABLED) setTab('inbox');
@@ -555,7 +534,7 @@ export default function App() {
   }, [booting, acct.anonymous, !!student, online]);
   const backToOwn = () => {
     const own = ownStudent();
-    if (own && !stillSelected(own.universityId, own.departmentId)) switchStudent({ id: own.universityId, departmentId: own.departmentId });
+    if (own && !stillSelected(own.universityId, own.departmentId)) restoreBound(own);
   };
   const backRef = useRef(backToOwn);
   backRef.current = backToOwn;
@@ -582,7 +561,7 @@ export default function App() {
       setLinked(linkState(r));
       if (r.status === 'ok') {
         setConflict(false);
-        showToast('رُبط بريدك بطالب هذا الجهاز');
+        showToast('رُبط بريدك برقمك');
       } else showToast('تعذّر الربط، أعد المحاولة');
     } catch (e) {
       showToast(errMsg(e, 'تعذّر الربط، أعد المحاولة أو ألغِ الدخول'));
@@ -629,6 +608,14 @@ export default function App() {
         s.setTab('home');
         return true;
       }
+      if (s.tab === 'friends') {
+        s.setTab('home');
+        return true;
+      }
+      if (s.tab === 'subscription') {
+        s.setTab('settings');
+        return true;
+      }
       if (s.tab === 'notifset') {
         s.setTab('inbox');
         return true;
@@ -657,14 +644,14 @@ export default function App() {
         <aside className="brand">
           <img src={logo} alt="" draggable="false" />
           <h1>علاماتي لايت</h1>
-          <SideNav tab={tab === 'privacy' ? 'settings' : tab} onTab={go} />
+          <SideNav tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab} onTab={go} />
           {(tab === 'home' || tab === 'grades') && <Stepper step={step} faculty={faculty} department={department} studentId={studentId} />}
           <small className="brand-ver">الإصدار <bdi dir="ltr">{APP_VERSION}</bdi></small>
         </aside>
 
         <div className="content">
           <div className="pane" hidden={tab !== 'home'}>
-            {step === 'faculty' && !full && (
+            {step === 'faculty' && (
               <Faculty
                 active={homeOn}
                 onHaveAccount={() => setEmailSheet('auth')}
@@ -685,7 +672,6 @@ export default function App() {
                 }}
               />
             )}
-            {step === 'faculty' && <StudentSwitcher current={null} onSwitch={switchStudent} onAdd={goHome} />}
             {step === 'id' && (
               <StudentId
                 active={homeOn}
@@ -705,7 +691,7 @@ export default function App() {
             {step === 'searching' && <Searching onBack={goHome} active={homeOn} faculty={faculty} department={department} />}
             {step === 'result' &&
               (student ? (
-                <Home student={student} active={homeOn} onSchedule={EXAMS_ENABLED ? () => setTab('schedule') : undefined} switcher={<StudentSwitcher current={studentId} onSwitch={switchStudent} onAdd={addSubStudent} />} onInbox={openInbox} onOpenGrades={() => go('grades')} />
+                <Home student={student} active={homeOn} onSchedule={EXAMS_ENABLED ? () => setTab('schedule') : undefined} onFriends={subNow.status === 'active' ? () => setTab('friends') : undefined} onInbox={openInbox} onOpenGrades={() => go('grades')} />
               ) : (
                 <NotFound
                   active={homeOn}
@@ -777,7 +763,7 @@ export default function App() {
               }}
               onBack={goHome}
               active={tab === 'settings'}
-              onOpenLicense={() => setLicenseSheet({ reason: 'settings' })}
+              onOpenLicense={() => setTab('subscription')}
               onOpenPrivacy={() => setTab('privacy')}
               onShowIntro={() => setIntro(true)}
               onToast={showToast}
@@ -794,20 +780,28 @@ export default function App() {
           {INBOX_ENABLED && (
             <>
               <div className="pane" hidden={tab !== 'inbox'}>
-                <Inbox active={tab === 'inbox'} onBack={goHome} onSettings={() => setTab('notifset')} onOpenGrades={() => go('grades')} />
+                <Inbox onOpenSubscription={() => setTab('subscription')} active={tab === 'inbox'} onBack={goHome} onSettings={() => setTab('notifset')} onOpenGrades={() => go('grades')} />
               </div>
               <div className="pane" hidden={tab !== 'notifset'}>
                 <NotifSettings active={tab === 'notifset'} onBack={() => setTab('inbox')} hideMark={settings.hideMark} onHideMark={pushOn ? hideMark : undefined} />
               </div>
             </>
           )}
+          {tab === 'friends' && (
+            <div className="pane">
+              <Friends online={online} onBack={goHome} onToast={showToast} />
+            </div>
+          )}
+          <div className="pane" hidden={tab !== 'subscription'}>
+            <Subscription active={tab === 'subscription'} account={acct} onBack={() => setTab('settings')} onLinkEmail={() => setEmailSheet('auth')} onToast={showToast} />
+          </div>
           <div className="pane" hidden={tab !== 'privacy'}>
             <Privacy active={tab === 'privacy'} onBack={() => setTab('settings')} />
           </div>
         </div>
       </div>
 
-      <ClaimSheet open={!!pending} student={pending?.preview} sub={pending?.sub} onConfirm={confirmClaim} onCancel={cancelClaim} />
+      <ClaimSheet open={!!pending} student={pending?.preview} onConfirm={confirmClaim} onCancel={cancelClaim} />
       <UpdateGate ready={!booting} onBlocked={setBlocked} />
       <PushPrompt
         open={pushPrompt}
@@ -868,7 +862,7 @@ export default function App() {
         }}
       />
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} account={acct} onLinkEmail={() => setEmailSheet('auth')} onClose={() => setLicenseSheet(null)} onToast={showToast} />
-      <TabBar tab={tab === 'privacy' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'schedule' ? 'home' : tab} onTab={go} />
+      <TabBar tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'schedule' || tab === 'friends' ? 'home' : tab} onTab={go} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
       {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 2000 : 1000} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}

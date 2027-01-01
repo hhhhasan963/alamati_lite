@@ -3,6 +3,8 @@ import Hero, { HeroText } from '../components/Hero.jsx';
 import { fetchSchedule, savePicked } from '../lib/examApi.js';
 import { shareCalendar, shareImage } from '../lib/examExport.js';
 import { current, isPass, passMarkFor } from '../lib/grades.js';
+import { useProfile, yearOptions } from '../lib/profile.js';
+import Countdown from '../components/Countdown.jsx';
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const at = (s) => new Date(`${s.date}T${s.time || '00:00'}`);
@@ -33,14 +35,18 @@ export default function Schedule({ student, active, onBack, onToast }) {
   const title = exam ? 'برنامج الامتحان' : 'برنامج الدوام';
   const pass = passMarkFor(student.faculty);
   const passed = new Set(current(student).filter((c) => isPass(c, pass)).map((c) => c.name));
-  const open = (data?.courses || []).filter((c) => !passed.has(c.name));
+  // غير الناجحة (راسبة أو لم تُقدَّم) من السنوات السابقة وسنة الطالب وسنة واحدة بعدها
+  const profile = useProfile(student);
+  const years = yearOptions(student, student.faculty);
+  const myYear = years.includes(profile.year) ? profile.year : years[0];
+  const open = (data?.courses || []).filter((c) => !passed.has(c.name) && (c.year || 0) <= myYear + 1);
   const rows = (data?.slots || [])
     .filter((s) => data.picked.includes(s.course_id) && open.some((c) => c.id === s.course_id))
     .map((s) => ({ ...s, id: s.course_id, name: open.find((c) => c.id === s.course_id).name }))
     .sort((a, b) => (exam ? at(a) - at(b) : a.day - b.day || String(a.time).localeCompare(b.time)));
   const clash = (r) => rows.some((x) => x !== r && x.time === r.time && (exam ? x.date === r.date : x.day === r.day));
   const info = (r) => [exam ? `${DAYS[at(r).getDay()]} ${r.date.split('-').reverse().join('/')}` : DAYS[r.day], r.time?.slice(0, 5), r.room && `القاعة ${r.room}`].filter(Boolean).join(' · ');
-  const next = exam && rows.find((r) => daysLeft(r) >= 0);
+  const next = exam && rows.find((r) => at(r) > Date.now());
   const save = async () => {
     try {
       await savePicked(picking);
@@ -72,9 +78,10 @@ export default function Schedule({ student, active, onBack, onToast }) {
         <>
           {next && (
             <section className="nbx-card unread">
-              <small>أقرب امتحان</small>
+              <small>الامتحان القادم</small>
               <h3>{next.name}</h3>
-              <p>{left(daysLeft(next))}</p>
+              <p>باقي للمادة</p>
+              <Countdown key={next.id} to={at(next).getTime()} />
             </section>
           )}
           {!rows.length && <p className="nbx-note">{data?.slots.length ? 'اختر موادك لعرض مواعيدها.' : 'لم يُنشر البرنامج بعد.'}</p>}

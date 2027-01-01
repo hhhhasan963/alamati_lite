@@ -9,19 +9,19 @@ export default function AccountConflict({ open, busy, onCancel, onReplace }) {
   }, [open]);
   if (!open) return null;
   return createPortal(
-    <div className="auth" role="alertdialog" aria-modal="true" aria-label="البريد مرتبط بطالب آخر">
+    <div className="auth" role="alertdialog" aria-modal="true" aria-label="بريدك مرتبط برقم آخر">
       <div className="auth-space" />
-      <h2>{sure ? 'تأكيد ربط البريد' : 'البريد مرتبط بطالب آخر'}</h2>
-      <p>{sure ? 'سيُربط بريدك بطالب هذا الجهاز، ولن يعود الطالب السابق مرتبطاً بهذا البريد.' : 'على هذا الجهاز طالب غير الطالب المرتبط ببريدك. ماذا تريد؟'}</p>
+      <h2>{sure ? 'تأكيد ربط البريد' : 'بريدك مرتبط برقم آخر'}</h2>
+      <p>{sure ? 'سيُربط بريدك برقمك على هذا الجوال، ولن يعود الرقم السابق مرتبطاً به.' : 'بريدك مرتبط برقم جامعي غير رقمك على هذا الجوال. ماذا تريد؟'}</p>
       {sure ? (
         <>
-          <button className="primary" disabled={busy} onClick={onReplace}>نعم، اربطه بطالب هذا الجهاز</button>
+          <button className="primary" disabled={busy} onClick={onReplace}>نعم، اربطه برقمي هذا</button>
           <button className="ghost" disabled={busy} onClick={() => setSure(false)}>رجوع</button>
         </>
       ) : (
         <>
           <button className="primary" onClick={onCancel}>إلغاء الدخول</button>
-          <button className="ghost" onClick={() => setSure(true)}>ربط البريد بطالب هذا الجهاز</button>
+          <button className="ghost" onClick={() => setSure(true)}>ربط بريدي برقمي هذا</button>
         </>
       )}
       <div className="auth-space" />

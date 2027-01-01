@@ -24,3 +24,6 @@
 .pfields input,.pfields select{font:inherit;font-size:1rem;min-height:48px;box-sizing:border-box;width:100%;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .pfields input:disabled{opacity:.65;-webkit-text-fill-color:currentColor}
 input,select,textarea{scroll-margin:110px 0}
+.countdown{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;text-align:center}
+.countdown>div{display:grid;border:1px solid var(--line);border-radius:12px;padding:6px 0}
+.countdown b{font-size:1.5rem;font-variant-numeric:tabular-nums}

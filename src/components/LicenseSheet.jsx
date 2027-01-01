@@ -8,9 +8,9 @@ export default function LicenseSheet({ open, reason = 'settings', account, onLin
   const guest = !account || account.anonymous;
   const msg =
     reason === 'sub_limit'
-      ? `بلغت حد اشتراكك (${sub.max}). لتبديل طالب راسل الإدارة.`
+      ? 'وصلت إلى عدد أصدقائك المسموح. لتبديل صديق راسل الإدارة.'
       : reason === 'bound' || reason === 'limit'
-        ? 'المجاني طالب واحد لهذا الجهاز. لمتابعة أكثر من طالب تحتاج اشتراكاً.'
+        ? 'يمكنك البحث عن علاماتك فقط. لمتابعة أصدقائك تحتاج اشتراكاً.'
         : 'الاشتراك مرتبط ببريدك.';
   const copy = async () => onToast((await copyText(account.email)) ? 'تم نسخ البريد' : 'تعذّر النسخ');
   return (

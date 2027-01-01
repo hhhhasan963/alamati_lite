@@ -10,7 +10,7 @@ const ok = (r) => {
 
 // الخادم يعيد kind فقط حالياً. إن أضاف type لاحقاً استُعمل مباشرة
 const KIND_TYPE = { mark: 'marks', changed: 'marks', announce: 'announcement', urgent: 'announcement' };
-const item = (x) => ({ id: x.id, type: x.type || KIND_TYPE[x.kind] || 'general', title: x.title || '', body: x.body || '', url: x.url || null, at: x.ts * 1000, read: !!x.read });
+const item = (x) => ({ id: x.id, type: x.type || KIND_TYPE[x.kind] || 'general', title: x.title || '', body: x.body || '', url: x.url || null, page: x.page || null, at: x.ts * 1000, read: !!x.read });
 
 export async function fetchInbox() {
   const r = ok(await direct('app_inbox', { p_limit: 50 }));
