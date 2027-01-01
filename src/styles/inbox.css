@@ -27,3 +27,6 @@ input,select,textarea{scroll-margin:110px 0}
 .countdown{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;text-align:center}
 .countdown>div{display:grid;border:1px solid var(--line);border-radius:12px;padding:6px 0}
 .countdown b{font-size:1.5rem;font-variant-numeric:tabular-nums}
+/* الصفحة القصيرة لا تُمرَّر، فلا ينزلق محتواها تحت الهيدر */
+.screen{min-height:0}
+.shell,.content{min-height:calc(100vh - var(--sat) - var(--sab))}

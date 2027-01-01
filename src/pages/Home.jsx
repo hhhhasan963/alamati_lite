@@ -16,7 +16,7 @@ export default function Home({ student, onOpenGrades, onInbox, onSchedule, onFri
         </div>
       </section>
       <button className="primary" onClick={onOpenGrades}>عرض علاماتي</button>
-      {onSchedule && <button className="ghost" onClick={onSchedule}>برنامج الامتحان والدوام</button>}
+      {onSchedule && <button className="ghost" onClick={onSchedule}>برنامج امتحانك</button>}
       {onFriends && <button className="ghost" onClick={onFriends}>علامات أصدقائك</button>}
       {onInbox && <LatestNotice onOpen={onInbox} />}
     </main>

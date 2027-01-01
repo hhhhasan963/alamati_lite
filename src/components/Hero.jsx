@@ -84,9 +84,7 @@ export default function Hero({ title, onBack, extra, actions, showLogo = false, 
     const W = h.clientWidth;
     h.style.height = cur + 'px';
     h.style.marginBottom = FT.current - mt - cur + 'px'; // يبقى تخطيط ما تحتها ثابتاً أثناء التصغير
-    const tr = 24 * (1 - p);
-    const br = 24 - 6 * p;
-    h.style.borderRadius = `${tr}px ${tr}px ${br}px ${br}px`;
+    h.style.borderRadius = `${24 - 6 * p}px`; // الحواف العلوية مثل السفلية حتى بعد التصغير
     h.style.boxShadow = p > 0.02 ? `0 8px 18px -10px rgba(0,0,0,${0.55 * p})` : 'none';
     h.style.setProperty('--ln', 1 - p);
     const f = Math.max(0, 1 - p * (lines ? 6 : 2.2));

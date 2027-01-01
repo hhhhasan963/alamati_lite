@@ -1,17 +1,19 @@
-// الملف الوحيد المرتبط بخادم البرنامج. الأسماء والحقول مقترحة حتى يؤكدها مطوّر اللوحة
+// الملف الوحيد المرتبط بخادم البرنامج. حسب رد مطوّر اللوحة
 import { direct } from './rpc.js';
 
-// اجعلها true بعد تجهيز دوال الخادم
-export const EXAMS_ENABLED = false;
+export const EXAMS_ENABLED = true;
 
+// closed: أغلقتها اللوحة أو لا بيانات للقسم
+export async function fetchSchedule() {
+  const r = await direct('app_schedule');
+  if (r.status === 'closed') return { closed: r.reason, mode: 'exam', courses: [], slots: [], picked: [] };
+  if (r.status !== 'ok') throw new Error('schedule ' + r.status);
+  return { mode: r.mode === 'classes' ? 'classes' : 'exam', courses: r.courses || [], slots: r.slots || [], picked: r.picked || [], remind: r.remind_time };
+}
 const ok = (r) => {
   if (r.status !== 'ok') throw new Error('schedule ' + r.status);
   return r;
 };
-// { mode: 'exam'|'classes', courses: [{id,name,year}], slots: [{course_id,date,day,time,room}], picked: [id] }
-export async function fetchSchedule() {
-  const r = ok(await direct('app_schedule'));
-  return { mode: r.mode === 'classes' ? 'classes' : 'exam', courses: r.courses || [], slots: r.slots || [], picked: r.picked || [] };
-}
-// الخادم يرسل تذكير اليوم السابق وإشعار تغيير الموعد للمواد المختارة
-export const savePicked = async (ids) => ok(await direct('app_schedule_pick', { p_ids: ids }));
+// الاختيار وساعة التذكير لكل جهاز. الخادم يرسل التذكير وإشعار تغيير الموعد
+export const savePicked = async (ids) => ok(await direct('app_schedule_pick', { p_ids: ids })).picked;
+export const saveRemind = async (time) => ok(await direct('app_schedule_remind', { p_time: time })).remind_time; // null = إيقاف

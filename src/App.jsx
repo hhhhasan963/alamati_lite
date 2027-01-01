@@ -780,7 +780,7 @@ export default function App() {
           {INBOX_ENABLED && (
             <>
               <div className="pane" hidden={tab !== 'inbox'}>
-                <Inbox onOpenSubscription={() => setTab('subscription')} active={tab === 'inbox'} onBack={goHome} onSettings={() => setTab('notifset')} onOpenGrades={() => go('grades')} />
+                <Inbox onOpenSchedule={EXAMS_ENABLED ? () => setTab('schedule') : undefined} onOpenSubscription={() => setTab('subscription')} active={tab === 'inbox'} onBack={goHome} onSettings={() => setTab('notifset')} onOpenGrades={() => go('grades')} />
               </div>
               <div className="pane" hidden={tab !== 'notifset'}>
                 <NotifSettings active={tab === 'notifset'} onBack={() => setTab('inbox')} hideMark={settings.hideMark} onHideMark={pushOn ? hideMark : undefined} />

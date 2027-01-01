@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Hero, { HeroText } from '../components/Hero.jsx';
-import { fetchSchedule, savePicked } from '../lib/examApi.js';
+import { fetchSchedule, savePicked, saveRemind } from '../lib/examApi.js';
 import { shareCalendar, shareImage } from '../lib/examExport.js';
 import { current, isPass, passMarkFor } from '../lib/grades.js';
 import { useProfile, yearOptions } from '../lib/profile.js';
@@ -49,9 +49,16 @@ export default function Schedule({ student, active, onBack, onToast }) {
   const next = exam && rows.find((r) => at(r) > Date.now());
   const save = async () => {
     try {
-      await savePicked(picking);
-      keep({ ...data, picked: picking });
+      const picked = await savePicked(picking);
+      keep({ ...data, picked: picked || picking });
       setPicking(null);
+    } catch {
+      onToast('تعذّر الحفظ، تحقق من الاتصال');
+    }
+  };
+  const remind = async (time) => {
+    try {
+      keep({ ...data, remind: await saveRemind(time || null) });
     } catch {
       onToast('تعذّر الحفظ، تحقق من الاتصال');
     }
@@ -84,7 +91,7 @@ export default function Schedule({ student, active, onBack, onToast }) {
               <Countdown key={next.id} to={at(next).getTime()} />
             </section>
           )}
-          {!rows.length && <p className="nbx-note">{data?.slots.length ? 'اختر موادك لعرض مواعيدها.' : 'لم يُنشر البرنامج بعد.'}</p>}
+          {!rows.length && <p className="nbx-note">{data?.closed ? 'البرنامج غير متاح لقسمك حالياً.' : data?.slots.length ? 'اختر موادك لعرض مواعيدها.' : 'لم يُنشر البرنامج بعد.'}</p>}
           {rows.map((r, i) => (
             <article className="nbx-card" key={i}>
               <h3>{r.name}</h3>
@@ -92,7 +99,20 @@ export default function Schedule({ student, active, onBack, onToast }) {
               <small>{clash(r) ? 'تعارض في الموعد' : exam ? left(daysLeft(r)) : ''}</small>
             </article>
           ))}
-          <button className="primary" disabled={!data} onClick={() => setPicking(data.picked)}>إضافة أو إزالة مواد</button>
+          <button className="primary" disabled={!data || !!data.closed} onClick={() => setPicking(data.picked)}>إضافة أو إزالة مواد</button>
+          {data && !data.closed && exam && (
+            <section className="pfields">
+              <label>
+                <span>تذكيرك قبل الامتحان بيوم</span>
+                <select value={data.remind || ''} onChange={(e) => remind(e.target.value)}>
+                  <option value="">دون تذكير</option>
+                  {[...new Set([data.remind, '08:00', '12:00', '15:00', '18:00', '20:00', '22:00'].filter(Boolean))].sort().map((t) => (
+                    <option key={t} value={t}>الساعة {t} بتوقيت دمشق</option>
+                  ))}
+                </select>
+              </label>
+            </section>
+          )}
           {rows.length > 0 && (
             <div className="nbx-row">
               <button className="ghost" onClick={() => share(shareImage)}>مشاركة صورة</button>

@@ -9,7 +9,7 @@ const when = (at) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-u-nu-latn', { day: 'numeric', month: 'long' });
 };
 
-export default function Inbox({ active, onBack, onSettings, onOpenGrades, onOpenSubscription }) {
+export default function Inbox({ active, onBack, onSettings, onOpenGrades, onOpenSubscription, onOpenSchedule }) {
   const { items, unread, failed } = useInbox();
   const [filter, setFilter] = useState('all');
   const [confirm, setConfirm] = useState(null);
@@ -47,6 +47,7 @@ export default function Inbox({ active, onBack, onSettings, onOpenGrades, onOpen
           <h3>{x.title}</h3>
           <p>{x.body}</p>
           <div className="nbx-row">
+            {x.page === 'schedule' && onOpenSchedule && <button className="ghost" onClick={() => { read(x.id); onOpenSchedule(); }}>برنامج امتحانك</button>}
             {x.type === 'marks' && <button className="ghost" onClick={() => { read(x.id); onOpenGrades(); }}>علاماتي</button>}
             {x.url?.startsWith('https://') && <button className="ghost" onClick={() => { read(x.id); openPushUrl(x.url); }}>فتح الرابط</button>}
             {!x.read && <button className="ghost" onClick={() => read(x.id)}>مقروء</button>}
