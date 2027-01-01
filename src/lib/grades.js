@@ -26,7 +26,7 @@ export const isPass = (c, pass) => c.score != null && c.score >= pass;
 
 // معدل بسيط للمواد التي لها علامة رقمية. غير الناجح = راسب أو غائب أو محروم...
 export function stats(courses, pass = DEFAULT_PASS) {
-  const scored = courses.filter((c) => c.score != null);
+  const scored = courses.filter((c) => isPass(c, pass)); // المعدل من المواد الناجحة فقط
   const passed = courses.filter((c) => isPass(c, pass)).length;
   return {
     avg: scored.length ? scored.reduce((s, c) => s + c.score, 0) / scored.length : null,

@@ -11,17 +11,18 @@ import ProfileFields from '../components/ProfileFields.jsx';
 // الملف الشخصي: بيانات الطالب المسجَّل + ملخص أكاديمي + تسجيل الخروج (نسيان الطالب)
 export default function Profile({ selection, student, fetchedAt, onOpenGrades, onSignOut, onToast, onBack, onInbox, canChange = true, active }) {
   const [confirm, setConfirm] = useState(false);
-  const all = useMemo(() => (student ? current(student).filter((c) => c.score != null) : []), [student]);
+  const all = useMemo(() => (student ? current(student) : []), [student]);
+  const scored = useMemo(() => all.filter((c) => c.score != null), [all]);
   const pass = passMarkFor(student?.faculty ?? selection?.faculty?.name);
   const total = useMemo(() => stats(all, pass), [all, pass]);
-  const best = useMemo(() => all.reduce((m, c) => (!m || c.score > m.score ? c : m), null), [all]);
-  const worst = useMemo(() => all.reduce((m, c) => (!m || c.score < m.score ? c : m), null), [all]);
+  const best = useMemo(() => scored.reduce((m, c) => (!m || c.score > m.score ? c : m), null), [scored]);
+  const worst = useMemo(() => scored.reduce((m, c) => (!m || c.score < m.score ? c : m), null), [scored]);
 
   if (!selection) {
     return (
       <main className="screen">
-        <Hero onBack={onBack} title="الملف الشخصي" active={active} sig="empty">
-          <HeroText title="الملف الشخصي" sub="لا يوجد طالب مسجَّل" />
+        <Hero onBack={onBack} title="ملفي" active={active} sig="empty">
+          <HeroText title="ملفي" sub="لا يوجد طالب مسجَّل" />
         </Hero>
         <div className="center-msg">
           <div className="empty-ico" aria-hidden="true"><Icon name="user" size={34} /></div>
@@ -38,7 +39,7 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
 
   return (
     <main className="screen">
-      <Hero onBack={onBack} title={student ? student.name : 'الملف الشخصي'} active={active} sig={selection.studentId + (student ? 1 : 0)}>
+      <Hero onBack={onBack} title={student ? student.name : 'ملفي'} active={active} sig={selection.studentId + (student ? 1 : 0)}>
         <HeroText
           badge={`${selection.faculty.name} · ${selection.department}`}
           title={student ? student.name : 'طالب بدون علامات'}
@@ -58,15 +59,15 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
       {student ? (
         <>
           <section className={'summary t-' + g.tone}>
+            <ul className="kpis">
+              <li><span>التقدير العام</span><b>{g.label}</b></li>
+              <li><span>مواد ناجحة</span><b>{total.passed}</b></li>
+              <li className={total.failed ? 'bad' : ''}><span>مواد غير ناجحة</span><b>{total.failed}</b></li>
+            </ul>
             <div className="ring-wrap">
               <ScoreRing value={total.avg} tone={g.tone} />
               <div className="ring-num"><b>{total.avg == null ? '—' : fmt(total.avg)}</b><span>المعدل العام</span></div>
             </div>
-            <ul className="kpis">
-              <li><b>{g.label}</b><span>التقدير العام</span></li>
-              <li><b>{total.passed}</b><span>مواد ناجحة</span></li>
-              <li><b>{student.subjects.length}</b><span>المواد</span></li>
-            </ul>
           </section>
 
           <div className="hl-grid">

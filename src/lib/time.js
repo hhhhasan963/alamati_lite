@@ -28,3 +28,5 @@ export function failedPhrase(n) {
   if (n <= 10) return `${n} مواد راسبة`;
   return `${n} مادة راسبة`;
 }
+
+export const coursesPhrase = (n) => (n === 1 ? 'مادة واحدة' : n === 2 ? 'مادتان' : n <= 10 ? `${n} مواد` : `${n} مادة`);

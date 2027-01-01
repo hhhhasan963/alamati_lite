@@ -3,7 +3,7 @@ import Icon from './Icon.jsx';
 export const TABS = [
   { id: 'home', label: 'الرئيسية', icon: 'home' },
   { id: 'grades', label: 'علاماتي', icon: 'chart' },
-  { id: 'profile', label: 'الملف الشخصي', icon: 'user' },
+  { id: 'profile', label: 'ملفي', icon: 'user' },
   { id: 'settings', label: 'الإعدادات', icon: 'gear' },
 ];
 

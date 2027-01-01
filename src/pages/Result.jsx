@@ -11,7 +11,7 @@ import { useNow } from '../hooks/useNow.js';
 import { usePullToRefresh } from '../hooks/usePullToRefresh.js';
 import { current, fmt, gradeOf, isPass, passMarkFor, stats } from '../lib/grades.js';
 import { yearName } from '../lib/api.js';
-import { ago } from '../lib/time.js';
+import { ago, coursesPhrase } from '../lib/time.js';
 
 // بحث عربي متسامح: يتجاهل التشكيل واختلاف الألف والياء/الألف المقصورة والتاء المربوطة
 const norm = (s) =>
@@ -60,7 +60,7 @@ export default function Result({ student: raw, fetchedAt, refreshing, online, ac
     else if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
     const by = new Map();
     for (const c of list) by.set(c.year, [...(by.get(c.year) ?? []), c]);
-    return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([year, courses]) => ({ year, courses, avg: stats(courses, pass).avg }));
+    return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([year, courses]) => ({ year, courses, avg: stats(all.filter((c) => c.year === year), pass).avg }));
   }, [all, filter, sort, q, pass]);
 
   const filtered = filter !== 'all' || q.trim() !== '';
@@ -95,15 +95,15 @@ export default function Result({ student: raw, fetchedAt, refreshing, online, ac
       <div className="result">
         <div className="result-side">
           <section className={'summary t-' + g.tone}>
+            <ul className="kpis">
+              <li><span>التقدير العام</span><b>{g.label}</b></li>
+              <li><span>مواد ناجحة</span><b>{total.passed}</b></li>
+              <li className={total.failed ? 'bad' : ''}><span>مواد غير ناجحة</span><b>{total.failed}</b></li>
+            </ul>
             <div className="ring-wrap">
               <ScoreRing value={total.avg} tone={g.tone} />
               <div className="ring-num"><b>{total.avg == null ? '—' : fmt(total.avg)}</b><span>المعدل العام</span></div>
             </div>
-            <ul className="kpis">
-              <li><b>{g.label}</b><span>التقدير العام</span></li>
-              <li className={total.failed ? 'bad' : ''}><b>{total.failed}</b><span>مواد غير ناجحة</span></li>
-              <li><b>{total.passed}</b><span>مواد ناجحة</span></li>
-            </ul>
           </section>
 
           <p className={'updated' + (refreshing ? ' busy' : !online ? ' off' : '')} role="status">
@@ -148,13 +148,13 @@ export default function Result({ student: raw, fetchedAt, refreshing, online, ac
             <div className="years">
               {groups.map((gr) => {
                 const open = filtered || openYears.has(gr.year);
-                const tone = gr.avg != null && gr.avg >= pass ? 't-vg' : 't-fail';
+                const tone = gr.avg == null ? 't-na' : 't-vg';
                 return (
                   <section key={gr.year} className="year">
                     <button type="button" className="year-head" aria-expanded={open} onClick={() => toggle(gr.year)}>
                       <span className={'chev' + (open ? ' open' : '')}><Icon name="back" size={18} /></span>
                       <b>{yearName(gr.year)}</b>
-                      <small>{gr.courses.length} مواد</small>
+                      <small>{coursesPhrase(gr.courses.length)}</small>
                       <em className={tone}>{gr.avg == null ? '—' : fmt(gr.avg)}</em>
                     </button>
                     {open && <div className="courses">{gr.courses.map((c) => <CourseCard key={c.id} course={c} pass={pass} />)}</div>}
