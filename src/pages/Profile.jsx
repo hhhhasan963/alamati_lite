@@ -52,7 +52,7 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
         />
       </Hero>
 
-      {student && onInbox && <button className="ghost" onClick={onInbox}>🔔 الإشعارات</button>}
+      {student && onInbox && <button className="ghost with-ico" onClick={onInbox}><Icon name="bell" size={18} /> الإشعارات</button>}
 
       {student && <ProfileFields student={student} selection={selection} />}
 

@@ -140,7 +140,7 @@ export default function Hero({ title, onBack, extra, actions, showLogo = false, 
     h.style.cssText = '';
     KF.current = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
     const cs = getComputedStyle(h);
-    BH.current = tall ? Math.round(40 + 52 * KF.current) : BAR;
+    BH.current = tall ? Math.round(52 + 52 * KF.current) : BAR;
     h.style.setProperty('--barh', BH.current + 'px');
     h.parentElement?.style.setProperty('--barh', BH.current + 'px');
     HM.current = { t: parseFloat(cs.marginTop) || 0, l: parseFloat(cs.marginLeft) || 0, r: parseFloat(cs.marginRight) || 0 };

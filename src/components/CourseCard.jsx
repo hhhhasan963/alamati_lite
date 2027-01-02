@@ -1,3 +1,4 @@
+import Icon from './Icon.jsx';
 import { useState } from 'react';
 import { isPass } from '../lib/grades.js';
 
@@ -9,6 +10,7 @@ export default function CourseCard({ course, pass }) {
       <span className="c-head">
         <span className="c-name">{course.name}</span>
         <b className="c-total">{course.total}</b>
+        <span className={'chev' + (open ? ' open' : '')} aria-hidden="true"><Icon name="back" size={16} /></span>
       </span>
       {open && (
         <span className="c-more">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Splash from './components/Splash.jsx';
 import Stepper from './components/Stepper.jsx';
@@ -591,10 +591,26 @@ export default function App() {
     if (saved && init.data && settings.autoRefresh && navigator.onLine !== false) refresh({ silent: true });
   }, [booting, saved, init.data, settings.autoRefresh, refresh]);
 
-  // كل صفحة أو تبويب جديد يبدأ من الأعلى (فيعود الهيرو كبيراً)
+  // التبويبات الأربعة تحفظ موضع تمريرها، والصفحات الفرعية تبدأ من الأعلى
+  const scrollPos = useRef({});
+  const tabRef = useRef(tab);
   useEffect(() => {
+    const save = () => {
+      scrollPos.current[tabRef.current] = window.scrollY;
+    };
+    window.addEventListener('scroll', save, { passive: true });
+    return () => window.removeEventListener('scroll', save);
+  }, []);
+  useLayoutEffect(() => {
+    tabRef.current = tab;
+    window.scrollTo(0, ['home', 'grades', 'profile', 'settings'].includes(tab) ? scrollPos.current[tab] || 0 : 0);
+  }, [tab]);
+  useLayoutEffect(() => {
+    scrollPos.current = {};
     window.scrollTo(0, 0);
-  }, [tab, step]);
+  }, [step, studentId]);
+  // الضغط على التبويب الحالي يصعد إلى الأعلى
+  const onTab = (t) => (t === tab ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go(t));
 
   // ---- زر رجوع أندرويد: يتجاهل أثناء شاشة البداية، يغلق النوافذ أولاً، ثم يعود للعلامات، ثم يرجع خطوة
   const state = useRef({});
@@ -644,7 +660,7 @@ export default function App() {
         <aside className="brand">
           <img src={logo} alt="" draggable="false" />
           <h1>علاماتي لايت</h1>
-          <SideNav tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab} onTab={go} />
+          <SideNav tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab} onTab={onTab} />
           {(tab === 'home' || tab === 'grades') && <Stepper step={step} faculty={faculty} department={department} studentId={studentId} />}
           <small className="brand-ver">الإصدار <bdi dir="ltr">{APP_VERSION}</bdi></small>
         </aside>
@@ -862,7 +878,7 @@ export default function App() {
         }}
       />
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} account={acct} onLinkEmail={() => setEmailSheet('auth')} onClose={() => setLicenseSheet(null)} onToast={showToast} />
-      <TabBar tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'schedule' || tab === 'friends' ? 'home' : tab} onTab={go} />
+      <TabBar tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'schedule' || tab === 'friends' ? 'home' : tab} onTab={onTab} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
       {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 2000 : 1000} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}
