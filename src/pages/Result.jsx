@@ -104,7 +104,7 @@ export default function Result({ student: raw, fetchedAt, refreshing, online, ac
 
       <div className="result">
         <div className="result-side">
-          <section className={'summary t-' + g.tone}>
+          <section className={'summary t-' + g.tone + (settled ? ' settled' : '')} style={{ '--rd': ringMs + 'ms' }}>
             <ul className="kpis">
               <li><span>التقدير العام</span><b>{g.label}</b></li>
               <li><span>مواد ناجحة</span><b>{total.passed}</b></li>

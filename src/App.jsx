@@ -52,7 +52,7 @@ import { clearSelection, loadSelection, saveSelection } from './lib/storage.js';
 import { inList, purgeExtras, refreshSub, subState, useSub } from './lib/sub.js';
 import AccountConflict from './components/AccountConflict.jsx';
 import Friends from './pages/Friends.jsx';
-import { isFirstLaunch, markLaunched, markOnboarded, needsOnboarding } from './lib/firstRun.js';
+import { markLaunched, markOnboarded, needsOnboarding } from './lib/firstRun.js';
 
 const SEARCH_MS = 3000; // مدة «جاري البحث» عند أول بحث
 
@@ -142,7 +142,6 @@ export default function App() {
     else restart();
   };
   // أول تشغيل: 3 ثوانٍ ثم شرح قصير؛ بعده ثانية واحدة فقط
-  const [firstLaunch] = useState(isFirstLaunch);
   const [intro, setIntro] = useState(needsOnboarding); // يظهر بعد شاشة البداية
   const onSplashDone = useCallback(() => {
     markLaunched();
@@ -880,7 +879,7 @@ export default function App() {
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} account={acct} onLinkEmail={() => setEmailSheet('auth')} onClose={() => setLicenseSheet(null)} onToast={showToast} />
       <TabBar tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'schedule' || tab === 'friends' ? 'home' : tab} onTab={onTab} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
-      {booting && <Splash onDone={onSplashDone} duration={3000} />}
+      {booting && <Splash onDone={onSplashDone} duration={3150} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}
     </>
   );

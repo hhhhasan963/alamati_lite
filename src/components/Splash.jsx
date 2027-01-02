@@ -4,7 +4,7 @@ import { playSwarm as playSplash } from '../anim/swarm.js';
 
 // شاشة البداية: الشعار يُبنى بحركة «سرب» (2.2 ثانية) ثم ينتقل إلى الرئيسية.
 // duration = مدة العرض بالميلي ثانية (3000 = 3 ثوانٍ). لا تجعلها أقل من 3000 كي تكتمل الحركة.
-export default function Splash({ onDone, duration = 3000 }) {
+export default function Splash({ onDone, duration = 3150 }) {
   const [leaving, setLeaving] = useState('');
   const box = useRef(null);
 
