@@ -34,6 +34,8 @@ import { loadInbox, startInbox } from './lib/inbox.js';
 import Inbox from './pages/Inbox.jsx';
 import NotifSettings from './pages/NotifSettings.jsx';
 import Schedule from './pages/Schedule.jsx';
+import { useHideBadge, useNextExam } from './lib/nextExam.js';
+import { useNewMark } from './lib/newMarks.js';
 import { EXAMS_ENABLED } from './lib/examApi.js';
 import { useAndroidBack } from './hooks/useAndroidBack.js';
 import { useOnline } from './hooks/useOnline.js';
@@ -609,6 +611,9 @@ export default function App() {
     scrollPos.current = {};
     window.scrollTo(0, 0);
   }, [step, studentId]);
+  const nextExam = useNextExam(student);
+  const hideBadge = useHideBadge();
+  const newMark = useNewMark(student, tab === 'grades');
   // الضغط على التبويب الحالي يصعد إلى الأعلى
   const onTab = (t) => (t === tab ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go(t));
 
@@ -707,7 +712,7 @@ export default function App() {
             {step === 'searching' && <Searching onBack={goHome} active={homeOn} faculty={faculty} department={department} />}
             {step === 'result' &&
               (student ? (
-                <Home student={student} active={homeOn} onFriends={subNow.status === 'active' ? () => setTab('friends') : undefined} onInbox={openInbox} onOpenGrades={() => go('grades')} />
+                <Home student={student} active={homeOn} nextExam={nextExam} onSchedule={() => setTab('schedule')} onFriends={subNow.status === 'active' ? () => setTab('friends') : undefined} onInbox={openInbox} onOpenGrades={() => go('grades')} />
               ) : (
                 <NotFound
                   active={homeOn}
@@ -885,7 +890,7 @@ export default function App() {
         }}
       />
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} account={acct} onLinkEmail={() => setEmailSheet('auth')} onClose={() => setLicenseSheet(null)} onToast={showToast} />
-      <TabBar tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'friends' ? 'home' : tab} onTab={onTab} />
+      <TabBar examDays={!hideBadge && nextExam ? nextExam.days : null} newMark={newMark} tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'friends' ? 'home' : tab} onTab={onTab} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
       {booting && <Splash onDone={onSplashDone} duration={3000} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}

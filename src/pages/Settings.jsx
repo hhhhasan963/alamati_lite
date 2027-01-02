@@ -7,12 +7,14 @@ import { stamp } from '../lib/time.js';
 import { APP_VERSION } from '../version.js';
 import Icon from '../components/Icon.jsx';
 import { useSub } from '../lib/sub.js';
+import { setHideBadge, useHideBadge } from '../lib/nextExam.js';
 import { copyText } from '../lib/clipboard.js';
 
 
 export default function Settings({ account = { email: null, anonymous: true }, onLinkEmail, onLogout, linked, onFinishLink, fetchedAt, hasSaved, pushSupported, onTogglePush, onHideMark, onRequestDeletion, onOpenLicense, onOpenPrivacy, onShowIntro, onToast, onBack, active }) {
   const { settings, update } = useSettings();
   const sub = useSub();
+  const hideBadge = useHideBadge();
   const [del, setDel] = useState(false);
 
   return (
@@ -166,6 +168,17 @@ export default function Settings({ account = { email: null, anonymous: true }, o
             <b>آخر تحديث</b>
             <small>{fetchedAt ? stamp(fetchedAt) : 'لا توجد بيانات محفوظة'}</small>
           </div>
+        </div>
+      </section>
+
+      <section className="group">
+        <h3>برنامجي</h3>
+        <div className="row">
+          <div>
+            <b>عدّاد الأيام على «برنامجي»</b>
+            <small>عدد الأيام الباقية للامتحان القادم</small>
+          </div>
+          <Switch label="إظهار عدّاد الأيام" checked={!hideBadge} onChange={(on) => setHideBadge(!on)} />
         </div>
       </section>
 

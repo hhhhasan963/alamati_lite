@@ -29,7 +29,7 @@ export function useProfile(student) {
     } catch {}
     subs.forEach((f) => f());
   };
-  return { first: saved.first ?? first, last: saved.last ?? last, greetName: saved.first?.trim() || first, year: saved.year, update };
+  return { first: saved.first ?? first, last: saved.last ?? last, greetName: saved.first?.trim() || first, year: saved.year, phone: saved.phone, update };
 }
 
 // السنة الحالية من المواد، والخيارات منها حتى آخر سنة في الكلية

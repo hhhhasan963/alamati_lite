@@ -4,6 +4,7 @@ import { fetchSchedule, savePicked, saveRemind } from '../lib/examApi.js';
 import { shareCalendar, shareImage } from '../lib/examExport.js';
 import { current, isPass, passMarkFor } from '../lib/grades.js';
 import { useProfile, yearOptions } from '../lib/profile.js';
+import { scheduleChanged, scheduleKey } from '../lib/nextExam.js';
 import Countdown from '../components/Countdown.jsx';
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -12,7 +13,7 @@ const daysLeft = (s) => Math.round((new Date(`${s.date}T00:00`) - new Date().set
 const left = (n) => (n < 0 ? 'انتهى' : n === 0 ? 'اليوم' : n === 1 ? 'غداً' : `بعد ${n} يوم`);
 
 export default function Schedule({ student, active, onBack, onToast }) {
-  const key = 'alamati-lite.schedule.v1:' + student.id + ':' + student.department;
+  const key = scheduleKey(student);
   const [data, setData] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(key));
@@ -25,6 +26,7 @@ export default function Schedule({ student, active, onBack, onToast }) {
   const keep = (d) => {
     setData(d);
     localStorage.setItem(key, JSON.stringify(d));
+    scheduleChanged();
   };
   useEffect(() => {
     if (!active) return;
