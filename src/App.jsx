@@ -880,7 +880,7 @@ export default function App() {
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} account={acct} onLinkEmail={() => setEmailSheet('auth')} onClose={() => setLicenseSheet(null)} onToast={showToast} />
       <TabBar tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'schedule' || tab === 'friends' ? 'home' : tab} onTab={onTab} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
-      {booting && <Splash onDone={onSplashDone} duration={firstLaunch ? 2000 : 1000} />}
+      {booting && <Splash onDone={onSplashDone} duration={3000} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}
     </>
   );
