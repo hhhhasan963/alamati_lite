@@ -603,7 +603,7 @@ export default function App() {
   }, []);
   useLayoutEffect(() => {
     tabRef.current = tab;
-    window.scrollTo(0, ['home', 'grades', 'profile', 'settings'].includes(tab) ? scrollPos.current[tab] || 0 : 0);
+    window.scrollTo(0, ['home', 'schedule', 'grades', 'profile', 'settings'].includes(tab) ? scrollPos.current[tab] || 0 : 0);
   }, [tab]);
   useLayoutEffect(() => {
     scrollPos.current = {};
@@ -707,7 +707,7 @@ export default function App() {
             {step === 'searching' && <Searching onBack={goHome} active={homeOn} faculty={faculty} department={department} />}
             {step === 'result' &&
               (student ? (
-                <Home student={student} active={homeOn} onSchedule={EXAMS_ENABLED ? () => setTab('schedule') : undefined} onFriends={subNow.status === 'active' ? () => setTab('friends') : undefined} onInbox={openInbox} onOpenGrades={() => go('grades')} />
+                <Home student={student} active={homeOn} onFriends={subNow.status === 'active' ? () => setTab('friends') : undefined} onInbox={openInbox} onOpenGrades={() => go('grades')} />
               ) : (
                 <NotFound
                   active={homeOn}
@@ -788,9 +788,16 @@ export default function App() {
             />
           </div>
 
-          {EXAMS_ENABLED && student && tab === 'schedule' && (
+          {EXAMS_ENABLED && tab === 'schedule' && (
             <div className="pane">
-              <Schedule key={studentId} student={student} active onBack={goHome} onToast={showToast} />
+              {student ? (
+                <Schedule key={studentId} student={student} active onBack={goHome} onToast={showToast} />
+              ) : (
+                <main className="screen">
+                  <p className="nbx-note">اختر كليتك ورقمك من الرئيسية أولاً، ليظهر برنامجك هنا.</p>
+                  <button className="primary" onClick={goHome}>إلى الرئيسية</button>
+                </main>
+              )}
             </div>
           )}
           {INBOX_ENABLED && (
@@ -878,7 +885,7 @@ export default function App() {
         }}
       />
       <LicenseSheet open={!!licenseSheet} reason={licenseSheet?.reason} account={acct} onLinkEmail={() => setEmailSheet('auth')} onClose={() => setLicenseSheet(null)} onToast={showToast} />
-      <TabBar tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'schedule' || tab === 'friends' ? 'home' : tab} onTab={onTab} />
+      <TabBar tab={tab === 'privacy' || tab === 'subscription' ? 'settings' : tab === 'inbox' || tab === 'notifset' || tab === 'friends' ? 'home' : tab} onTab={onTab} />
       <Onboarding open={intro && !booting} onDone={closeIntro} />
       {booting && <Splash onDone={onSplashDone} duration={3000} />}
       {toast && createPortal(<div className="toast" role="status">{toast}</div>, document.body)}

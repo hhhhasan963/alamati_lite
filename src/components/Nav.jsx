@@ -2,6 +2,7 @@ import Icon from './Icon.jsx';
 
 export const TABS = [
   { id: 'home', label: 'الرئيسية', icon: 'home' },
+  { id: 'schedule', label: 'برنامجي', icon: 'calendar' },
   { id: 'grades', label: 'علاماتي', icon: 'chart' },
   { id: 'profile', label: 'ملفي', icon: 'user' },
   { id: 'settings', label: 'الإعدادات', icon: 'gear' },
@@ -12,8 +13,8 @@ export function TabBar({ tab, onTab }) {
   return (
     <nav className="tabbar" aria-label="التنقل الرئيسي">
       {TABS.map((t) => (
-        <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => onTab(t.id)}>
-          <Icon name={t.icon} size={24} />
+        <button key={t.id} className={`t-${t.id}${tab === t.id ? ' on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => onTab(t.id)}>
+          {t.id === 'grades' ? <span className="t-ico"><Icon name={t.icon} size={28} /></span> : <Icon name={t.icon} size={24} />}
           <span>{t.label}</span>
         </button>
       ))}

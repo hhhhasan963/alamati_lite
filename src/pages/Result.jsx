@@ -48,6 +48,11 @@ export default function Result({ student: raw, fetchedAt, refreshing, online, ac
     const t = setTimeout(() => setSettled(true), 2600);
     return () => clearTimeout(t);
   }, [active, settled]);
+  // كل رجوع إلى «علاماتي» يعيد الحلقة والرقم معاً
+  const [visit, setVisit] = useState(0);
+  useEffect(() => {
+    if (active) setVisit((v) => v + 1);
+  }, [active]);
   const ringMs = 900 + Math.round((total.avg ?? 0) * 9);
   const [openYears, setOpenYears] = useState(() => new Set());
   const toggle = (y) =>
@@ -110,7 +115,7 @@ export default function Result({ student: raw, fetchedAt, refreshing, online, ac
               <li><span>مواد ناجحة</span><b>{total.passed}</b></li>
               <li className={total.failed ? 'bad' : ''}><span>مواد غير ناجحة</span><b>{total.failed}</b></li>
             </ul>
-            <div className="ring-wrap">
+            <div className="ring-wrap" key={visit}>
               <ScoreRing value={total.avg} tone={g.tone} />
               <div className="ring-num"><b>{total.avg == null ? '—' : <CountUp value={total.avg} run={active} ms={ringMs} delay={200} format={fmt} />}</b><span>المعدل العام</span></div>
             </div>

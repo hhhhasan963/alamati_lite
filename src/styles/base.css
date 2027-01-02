@@ -552,11 +552,11 @@ button.student{width:100%;border:0;text-align:start;font:inherit;cursor:pointer}
 .pfixed dt{color:var(--muted)}
 .pfixed dd{margin:0;font-weight:700;color:var(--ink)}
 /* أهداف اللمس 48px */
-.hero2 .hs,.hero2 .hx{min-width:48px;height:48px;gap:4px}
-.hero2 .hchip{width:48px;height:48px}
 .hero2 .meta button,.chip,.sortsel select,.seg button,.alert button{min-height:48px}
 .alert-x{width:48px;height:48px;min-width:48px!important}
 .switch::before{content:'';position:absolute;inset:-9px 0}
-@media (max-width:359px){
-  .hero2.tall .hbody{padding-top:68px}
-}
+/* زر «علاماتي» دائري أزرق ومرتفع قليلاً */
+.tabbar button.t-grades{color:var(--accent-ink);align-content:end;overflow:visible}
+.tabbar button.t-grades.on{background:none}
+.tabbar button.t-grades .t-ico{display:grid;place-items:center;width:56px;height:56px;margin-top:-26px;border-radius:50%;background:linear-gradient(135deg,var(--grad1),var(--grad2));color:#fff;border:4px solid var(--card);box-shadow:0 4px 12px rgba(23,64,127,.35)}
+.tabbar button.t-grades.on .t-ico{background:#0AA0E0}

@@ -21,7 +21,7 @@
 
 /* ---- حلقة المعدل تمتلئ (276.5 = محيط الدائرة r=44) ---- */
 .ring .rg{transition:stroke-dasharray .6s ease}
-.summary:not(.settled) .ring .rg{animation:ringfill var(--rd,1.4s) cubic-bezier(.3,.6,.2,1) .2s backwards}
+.summary .ring .rg{animation:ringfill var(--rd,1.4s) cubic-bezier(.3,.6,.2,1) .2s backwards}
 .summary:not(.settled){animation:cardIn .4s cubic-bezier(.2,.8,.2,1) backwards}
 @keyframes ringfill{from{stroke-dasharray:0 276.5}}
 
