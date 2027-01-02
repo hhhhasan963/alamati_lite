@@ -5,7 +5,7 @@
 .lmark svg{display:block;width:100%;height:auto;overflow:visible}
 
 /* ---- شاشة البداية: كان الحجم على img والآن على الشعار المضمّن ---- */
-.splash .lmark{width:min(50vw,30vh,300px);transition:transform .8s cubic-bezier(.65,0,.25,1)}
+.splash .lmark{width:min(88vw,70vh,520px);transition:transform .8s cubic-bezier(.65,0,.25,1)}
 
 /* ---- مؤشر الانتظار: نقاط الشعار تقفز بالتتابع (من اليمين لليسار) ---- */
 .lloader{display:grid;justify-items:center;gap:6px}
