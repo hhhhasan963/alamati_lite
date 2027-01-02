@@ -567,3 +567,4 @@ button.student{width:100%;border:0;text-align:start;font:inherit;cursor:pointer}
 .pinfo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;margin:0}
 .pinfo dt{color:var(--muted)}
 .pinfo dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.c-head .c-name{flex:1;min-width:0}

@@ -31,3 +31,4 @@ input,select,textarea{scroll-margin:110px 0}
 .screen{min-height:calc(100vh - var(--sat) - var(--sab) + var(--hc,0px))}
 .shell,.content{min-height:calc(100vh - var(--sat) - var(--sab))}
 .sched-empty{margin:40px 8px;text-align:center;font-size:1.25rem;font-weight:700;line-height:2;color:var(--ink)}
+.nostudent-note{margin:28px 8px 18px;text-align:center;font-size:1.15rem;line-height:1.9;color:var(--ink)}

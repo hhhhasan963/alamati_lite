@@ -1,3 +1,4 @@
+import NoStudent from '../components/NoStudent.jsx';
 import { useMemo, useState } from 'react';
 import Hero, { HeroText } from '../components/Hero.jsx';
 import ScoreRing from '../components/ScoreRing.jsx';
@@ -18,21 +19,8 @@ export default function Profile({ selection, student, fetchedAt, onOpenGrades, o
   const best = useMemo(() => scored.reduce((m, c) => (!m || c.score > m.score ? c : m), null), [scored]);
   const worst = useMemo(() => scored.reduce((m, c) => (!m || c.score < m.score ? c : m), null), [scored]);
 
-  if (!selection) {
-    return (
-      <main className="screen">
-        <Hero onBack={onBack} title="ملفي" active={active} sig="empty">
-          <HeroText title="ملفي" sub="لا يوجد طالب مسجَّل" />
-        </Hero>
-        <div className="center-msg">
-          <div className="empty-ico" aria-hidden="true"><Icon name="user" size={34} /></div>
-          <p className="big">لا يوجد طالب مسجَّل</p>
-          <p className="crumb">ابحث عن علاماتك أولاً وسيظهر ملفك هنا</p>
-          <button className="primary" onClick={onOpenGrades}>اختيار الكلية والبحث</button>
-        </div>
-      </main>
-    );
-  }
+  if (!student)
+    return <NoStudent title="ملفي" note="اختر كليتك ورقمك من الرئيسية أولاً، ليظهر ملفك هنا." active={active} onBack={onBack} />;
 
   const g = gradeOf(total.avg, pass);
   const copy = async () => onToast((await copyText(selection.studentId)) ? 'تم نسخ الرقم الجامعي' : 'تعذّر النسخ');

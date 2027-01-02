@@ -35,6 +35,7 @@ import { loadInbox, startInbox } from './lib/inbox.js';
 import Inbox from './pages/Inbox.jsx';
 import NotifSettings from './pages/NotifSettings.jsx';
 import Schedule from './pages/Schedule.jsx';
+import NoStudent from './components/NoStudent.jsx';
 import { useHideBadge, useNextExam } from './lib/nextExam.js';
 import { useNewMark } from './lib/newMarks.js';
 import { EXAMS_ENABLED } from './lib/examApi.js';
@@ -129,16 +130,7 @@ export default function App() {
     loadCatalog();
   }, [online]);
   // صفحتا «علاماتي» والملف الشخصي للطالب المسجَّل فقط
-  const needsStudent = (t) => t === 'grades' || t === 'profile';
-  const go = (t) => {
-    if (needsStudent(t) && !student) {
-      setTab('home');
-      showToast('سجّل أولاً لتفتح هذه الصفحة');
-    } else setTab(t);
-  };
-  useEffect(() => {
-    if (!student && needsStudent(tab)) setTab('home');
-  }, [student, tab]);
+  const go = (t) => setTab(t);
   // ---- الرجوع (السهم وزر الهاتف) يذهب إلى الرئيسية دائماً، ولا يعود إلى خطوات اختيار الطالب
   const goHome = () => {
     // من تبويب آخر نعود إلى الرئيسية كما تُركت، فلا يضيع اختيار من يسجّل لأول مرة
@@ -733,6 +725,9 @@ export default function App() {
           </div>
 
           <div className="pane" hidden={tab !== 'grades'}>
+            {!student && (
+              <NoStudent title="علاماتي" note="اختر كليتك ورقمك من الرئيسية أولاً، لتظهر علاماتك هنا." active={tab === 'grades'} onBack={goHome} />
+            )}
             {step === 'result' && student && (
               <Result
                 key={student.id}
@@ -801,10 +796,7 @@ export default function App() {
               {student ? (
                 <Schedule key={studentId} student={student} active onBack={goHome} onToast={showToast} />
               ) : (
-                <main className="screen">
-                  <p className="nbx-note">اختر كليتك ورقمك من الرئيسية أولاً، ليظهر برنامجك هنا.</p>
-                  <button className="primary" onClick={goHome}>إلى الرئيسية</button>
-                </main>
+                <NoStudent title="برنامج الامتحان" note="اختر كليتك ورقمك من الرئيسية أولاً، ليظهر برنامجك هنا." active onBack={goHome} />
               )}
             </div>
           )}
