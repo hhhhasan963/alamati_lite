@@ -3,6 +3,7 @@ import Sheet from './Sheet.jsx';
 import { useProfile, yearOptions } from '../lib/profile.js';
 import { yearName } from '../lib/api.js';
 import { sessionInfo } from '../lib/auth.js';
+import { savePhone } from '../lib/phone.js';
 
 export default function ProfileFields({ student, selection }) {
   const p = useProfile(student);
@@ -17,7 +18,10 @@ export default function ProfileFields({ student, selection }) {
       <dd>{ltr ? <bdi dir="ltr">{value}</bdi> : value}</dd>
     </>
   );
+  const digits = form?.phone.replace(/\D/g, '').length || 0;
+  const badPhone = !!form?.phone && (digits < 8 || digits > 15);
   const save = () => {
+    if (form.phone !== (p.phone || '')) savePhone(form.phone);
     p.update({ first: form.first.trim(), last: form.last.trim(), year: Number(form.year), phone: form.phone });
     setForm(null);
   };
@@ -50,7 +54,9 @@ export default function ProfileFields({ student, selection }) {
               <span>رقم الواتساب</span>
               <input type="tel" dir="ltr" inputMode="tel" maxLength={16} placeholder="+9639xxxxxxxx" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/[^\d+]/g, '') })} />
             </label>
-            <button className="primary" onClick={save}>حفظ</button>
+            <p className="nbx-note">رقم الواتساب اختياري، ويُرسل إلى إدارة التطبيق للتواصل معك. امسحه لحذفه.</p>
+            {badPhone && <p className="lic-err" role="alert">الرقم غير مكتمل.</p>}
+            <button className="primary" disabled={badPhone} onClick={save}>حفظ</button>
           </div>
         )}
       </Sheet>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Hero, { HeroText } from '../components/Hero.jsx';
 import Result from './Result.jsx';
 import Faculty from './Faculty.jsx';
@@ -22,7 +22,20 @@ export default function Friends({ online, onBack, onToast }) {
   const [pick, setPick] = useState({ faculty: null, department: '', id: '' });
   const [found, setFound] = useState(null);
   const BACK = { faculty: null, department: 'faculty', id: 'department', confirm: 'id' };
+  // رقم آخر طلب: مغادرة الشاشة تزيده، فيُهمل الرد المتأخر
+  const req = useRef(0);
+  const cancel = () => {
+    req.current += 1;
+    setBusy(false);
+  };
+  useEffect(() => () => { req.current += 1; }, []);
+  const closeView = () => {
+    cancel();
+    setView(null);
+  };
+  useEffect(() => (view ? pushBack(closeView) : undefined), [!!view]);
   useEffect(() => {
+    cancel();
     window.scrollTo(0, 0);
     return step ? pushBack(() => setStep(BACK[step])) : undefined;
   }, [step]);
@@ -31,6 +44,7 @@ export default function Friends({ online, onBack, onToast }) {
   }, []);
 
   const open = async (f) => {
+    const ticket = ++req.current;
     const saved = friendCache()[friendKey(f)];
     if (saved) setView({ friend: f, student: saved, at: null });
     setBusy(true);
@@ -39,8 +53,10 @@ export default function Friends({ online, onBack, onToast }) {
       const student = d && (await fetchStudent(f.id, d.faculty.name, d.department, f.departmentId));
       if (!student) throw new Error('none');
       saveFriend(f, student);
+      if (ticket !== req.current) return;
       setView({ friend: f, student, at: Date.now() });
     } catch {
+      if (ticket !== req.current) return;
       onToast(saved ? 'تعذّر التحديث، المعروض آخر نسخة' : 'تعذّر عرض العلامات');
     }
     setBusy(false);
@@ -48,12 +64,14 @@ export default function Friends({ online, onBack, onToast }) {
 
   const search = async (id) => {
     if (busy) return;
+    const ticket = ++req.current;
     setBusy(true);
     setPick((p) => ({ ...p, id }));
     try {
       const { faculty, department } = pick;
       const deptId = faculty.deptIds[department];
       const r = await lookupStudent(id, deptId);
+      if (ticket !== req.current) return;
       if (friends.some((x) => x.id === id && x.departmentId === deptId)) onToast('هذا الصديق مضاف من قبل');
       else if (r.status === 'ok' && r.bound) onToast('هذا رقمك أنت');
       else if (r.status === 'ok' && r.sub) {
@@ -61,16 +79,18 @@ export default function Friends({ online, onBack, onToast }) {
         setStep('confirm');
       } else onToast(r.status === 'sub_limit' ? 'وصلت إلى عدد أصدقائك المسموح' : r.status === 'not_found' ? 'لم نجد هذا الرقم' : 'لا يمكن إضافة هذا الرقم');
     } catch {
+      if (ticket !== req.current) return;
       onToast('تعذّر البحث، حاول لاحقاً');
     }
     setBusy(false);
   };
   const add = async () => {
+    const ticket = ++req.current;
     setBusy(true);
     try {
       await claimStudent(found.id, found.facName, found.dep, found.deptId);
       await refreshSub();
-      setStep(null);
+      if (ticket === req.current) setStep(null);
       onToast('أُضيف صديقك');
     } catch {
       onToast('تعذّرت الإضافة، حاول لاحقاً');
@@ -80,7 +100,7 @@ export default function Friends({ online, onBack, onToast }) {
 
   if (view)
     return (
-      <Result heading="علامات صديقك" student={view.student} fetchedAt={view.at} refreshing={busy} online={online} active onRefresh={() => open(view.friend)} onBack={() => setView(null)} onToast={onToast} />
+      <Result heading="علامات صديقك" student={view.student} fetchedAt={view.at} refreshing={busy} online={online} active onRefresh={() => open(view.friend)} onBack={closeView} onToast={onToast} />
     );
   if (step === 'faculty')
     return <Faculty active onCancel={() => setStep(null)} onPick={(name) => { setPick({ faculty: FACULTIES.find((x) => x.name === name), department: '', id: '' }); setStep('department'); }} />;

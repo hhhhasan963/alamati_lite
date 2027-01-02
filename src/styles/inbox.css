@@ -30,3 +30,4 @@ input,select,textarea{scroll-margin:110px 0}
 /* الصفحة القصيرة تُمرَّر بمقدار تصغّر الهيدر فقط (--hc) ثم تتوقف */
 .screen{min-height:calc(100vh - var(--sat) - var(--sab) + var(--hc,0px))}
 .shell,.content{min-height:calc(100vh - var(--sat) - var(--sab))}
+.sched-empty{margin:40px 8px;text-align:center;font-size:1.25rem;font-weight:700;line-height:2;color:var(--ink)}

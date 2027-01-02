@@ -67,13 +67,19 @@ export default function Schedule({ student, active, onBack, onToast }) {
   };
   const share = (fn) => fn(title, rows.map((r) => ({ ...r, info: info(r) }))).catch(() => onToast('تعذّرت المشاركة'));
 
+  const noData = !!data && (!!data.closed || !data.slots.length);
+
   return (
     <main className="screen">
       <Hero onBack={picking ? () => setPicking(null) : onBack} title={title} active={active} sig={title + rows.length}>
         <HeroText title={picking ? 'اختر موادك' : title} sub={picking ? 'مواد قسمك غير الناجحة' : student.department} />
       </Hero>
-      {failed && <p className="nbx-note">تعذّر التحديث. المعروض آخر نسخة محفوظة.</p>}
-      {picking ? (
+      {failed && data && !noData && <p className="nbx-note">تعذّر التحديث. المعروض آخر نسخة محفوظة.</p>}
+      {!data || noData ? (
+        <p className="sched-empty">
+          {noData ? 'لا توجد بيانات لقسمك حالياً ... نعمل على تحديث البيانات بأقرب وقت' : failed ? 'تعذّر تحميل البرنامج، تأكد من الاتصال' : 'جاري تحميل البرنامج...'}
+        </p>
+      ) : picking ? (
         <>
           {open.map((c) => (
             <label className="nbx-card nbx-opt" key={c.id}>
@@ -93,7 +99,7 @@ export default function Schedule({ student, active, onBack, onToast }) {
               <Countdown key={next.id} to={at(next).getTime()} />
             </section>
           )}
-          {!rows.length && <p className="nbx-note">{data?.closed ? 'البرنامج غير متاح لقسمك حالياً.' : data?.slots.length ? 'اختر موادك لعرض مواعيدها.' : 'لم يُنشر البرنامج بعد.'}</p>}
+          {!rows.length && <p className="nbx-note">اختر موادك لعرض مواعيدها.</p>}
           {rows.map((r, i) => (
             <article className="nbx-card" key={i}>
               <h3>{r.name}</h3>

@@ -29,6 +29,7 @@ import { APP_VERSION } from './version.js';
 import { isMessage, isSubscriptionNotice, openPushUrl } from './lib/pushData.js';
 import Subscription from './pages/Subscription.jsx';
 import { maybePing } from './lib/ping.js';
+import { syncPhone } from './lib/phone.js';
 import { INBOX_ENABLED } from './lib/inboxApi.js';
 import { loadInbox, startInbox } from './lib/inbox.js';
 import Inbox from './pages/Inbox.jsx';
@@ -140,7 +141,8 @@ export default function App() {
   }, [student, tab]);
   // ---- الرجوع (السهم وزر الهاتف) يذهب إلى الرئيسية دائماً، ولا يعود إلى خطوات اختيار الطالب
   const goHome = () => {
-    if (student) setTab('home');
+    // من تبويب آخر نعود إلى الرئيسية كما تُركت، فلا يضيع اختيار من يسجّل لأول مرة
+    if (student || tab !== 'home') setTab('home');
     else restart();
   };
   // أول تشغيل: 3 ثوانٍ ثم شرح قصير؛ بعده ثانية واحدة فقط
@@ -427,6 +429,7 @@ export default function App() {
   useEffect(() => {
     if (booting || intro || !student || !online) return undefined;
     maybePing();
+    syncPhone();
     const onVis = () => document.visibilityState === 'visible' && maybePing();
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
