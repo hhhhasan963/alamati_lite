@@ -8,7 +8,7 @@ const clean = (s) =>
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/\D/g, '');
 
-export default function StudentId({ faculty, department, initial = '', onSubmit, onBack, active }) {
+export default function StudentId({ faculty, department, initial = '', onSubmit, onBack, active, sub = 'أدخل رقمك الجامعي للبحث عن علاماتك' }) {
   const [id, setId] = useState(initial); // يحتفظ بالرقم عند الرجوع إليه
   const ok = id.length > 0;
 
@@ -20,7 +20,7 @@ export default function StudentId({ faculty, department, initial = '', onSubmit,
   return (
     <main className="screen">
       <Hero title="الرقم الجامعي" onBack={onBack} active={active} sig={faculty.id + department}>
-        <HeroText badge={`${faculty.name} · ${department}`} title="الرقم الجامعي" sub="أدخل رقمك الجامعي للبحث عن علاماتك" />
+        <HeroText badge={`${faculty.name} · ${department}`} title="الرقم الجامعي" sub={sub} />
       </Hero>
       <form className="idform" onSubmit={submit}>
         <label htmlFor="sid" className="sr">أدخل رقمك الجامعي</label>

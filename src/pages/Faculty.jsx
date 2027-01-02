@@ -6,7 +6,7 @@ import { loadCatalog, useCatalog } from '../data/faculties.js';
 import { APP_VERSION } from '../version.js';
 
 // الشاشة الأولى: هيرو الترحيب (الشعار ينتقل إلى الشريط عند التمرير) + اختيار الكلية
-export default function Faculty({ onPick, onHaveAccount, active }) {
+export default function Faculty({ onPick, onHaveAccount, onCancel, active }) {
   const { list, status, code } = useCatalog();
   const items = list.map((f) => ({ label: f.name, icon: <FacultyIcon id={f.id} /> }));
   return (
@@ -21,6 +21,7 @@ export default function Faculty({ onPick, onHaveAccount, active }) {
           <button className="primary" onClick={loadCatalog}>إعادة المحاولة</button>
         </div>
       )}
+      {onCancel && <button className="linkbtn" onClick={onCancel}>إلغاء إضافة صديق</button>}
       {onHaveAccount && <button className="linkbtn" onClick={onHaveAccount}>لدي حساب بريد</button>}
       <small className="ver">الإصدار <bdi dir="ltr">{APP_VERSION}</bdi></small>
     </main>

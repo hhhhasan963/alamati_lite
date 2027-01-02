@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import Hero, { HeroText } from '../components/Hero.jsx';
 import Result from './Result.jsx';
+import Faculty from './Faculty.jsx';
+import Department from './Department.jsx';
+import StudentId from './StudentId.jsx';
+import { pushBack } from '../lib/backStack.js';
 import { claimStudent, fetchStudent, lookupStudent } from '../lib/api.js';
 import { findDepartment, useCatalog, FACULTIES } from '../data/faculties.js';
 import { friendCache, friendKey, friendsOf, saveFriend } from '../lib/friends.js';
@@ -13,8 +17,15 @@ export default function Friends({ online, onBack, onToast }) {
   const max = Math.max(0, sub.max - 1);
   const [view, setView] = useState(null); // { friend, student, at }
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ fac: '', dep: '', id: '' });
+  // إضافة صديق بنفس شاشات التسجيل الأولى: الكلية ← القسم ← الرقم ← التأكيد
+  const [step, setStep] = useState(null); // null | faculty | department | id | confirm
+  const [pick, setPick] = useState({ faculty: null, department: '', id: '' });
   const [found, setFound] = useState(null);
+  const BACK = { faculty: null, department: 'faculty', id: 'department', confirm: 'id' };
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    return step ? pushBack(() => setStep(BACK[step])) : undefined;
+  }, [step]);
   useEffect(() => {
     refreshSub();
   }, []);
@@ -35,14 +46,20 @@ export default function Friends({ online, onBack, onToast }) {
     setBusy(false);
   };
 
-  const faculty = FACULTIES.find((x) => x.id === form.fac);
-  const deptId = faculty?.deptIds[form.dep];
-  const search = async () => {
+  const search = async (id) => {
+    if (busy) return;
     setBusy(true);
+    setPick((p) => ({ ...p, id }));
     try {
-      const r = await lookupStudent(form.id, deptId);
-      if (r.status === 'ok' && r.sub) setFound({ ...form, name: r.name, deptId, facName: faculty.name });
-      else onToast(r.status === 'sub_limit' ? 'وصلت إلى عدد أصدقائك المسموح' : r.status === 'not_found' ? 'لم نجد هذا الرقم' : 'لا يمكن إضافة هذا الرقم');
+      const { faculty, department } = pick;
+      const deptId = faculty.deptIds[department];
+      const r = await lookupStudent(id, deptId);
+      if (friends.some((x) => x.id === id && x.departmentId === deptId)) onToast('هذا الصديق مضاف من قبل');
+      else if (r.status === 'ok' && r.bound) onToast('هذا رقمك أنت');
+      else if (r.status === 'ok' && r.sub) {
+        setFound({ id, name: r.name, deptId, facName: faculty.name, dep: department });
+        setStep('confirm');
+      } else onToast(r.status === 'sub_limit' ? 'وصلت إلى عدد أصدقائك المسموح' : r.status === 'not_found' ? 'لم نجد هذا الرقم' : 'لا يمكن إضافة هذا الرقم');
     } catch {
       onToast('تعذّر البحث، حاول لاحقاً');
     }
@@ -53,8 +70,7 @@ export default function Friends({ online, onBack, onToast }) {
     try {
       await claimStudent(found.id, found.facName, found.dep, found.deptId);
       await refreshSub();
-      setFound(null);
-      setForm({ fac: '', dep: '', id: '' });
+      setStep(null);
       onToast('أُضيف صديقك');
     } catch {
       onToast('تعذّرت الإضافة، حاول لاحقاً');
@@ -66,6 +82,29 @@ export default function Friends({ online, onBack, onToast }) {
     return (
       <Result heading="علامات صديقك" student={view.student} fetchedAt={view.at} refreshing={busy} online={online} active onRefresh={() => open(view.friend)} onBack={() => setView(null)} onToast={onToast} />
     );
+  if (step === 'faculty')
+    return <Faculty active onCancel={() => setStep(null)} onPick={(name) => { setPick({ faculty: FACULTIES.find((x) => x.name === name), department: '', id: '' }); setStep('department'); }} />;
+  if (step === 'department')
+    return <Department active faculty={pick.faculty} onBack={() => setStep('faculty')} onPick={(department) => { setPick({ ...pick, department }); setStep('id'); }} />;
+  if (step === 'id')
+    return <StudentId active faculty={pick.faculty} department={pick.department} initial={pick.id} sub="أدخل الرقم الجامعي لصديقك" onBack={() => setStep('department')} onSubmit={search} />;
+  if (step === 'confirm')
+    return (
+      <main className="screen">
+        <Hero onBack={() => setStep('id')} title="إضافة صديق" active sig="confirm">
+          <HeroText badge={`${found.facName} · ${found.dep}`} title="إضافة صديق" sub="تأكد أنه صديقك" />
+        </Hero>
+        <section className="nbx-card">
+          <p>وجدنا علامات للطالب</p>
+          <h3>{found.name}</h3>
+          <small>الرقم الجامعي <bdi dir="ltr">{found.id}</bdi></small>
+        </section>
+        <p className="nbx-note">بعد الإضافة لا يمكنك تبديله بنفسك.</p>
+        <button className="primary" disabled={busy} onClick={add}>إضافة</button>
+        <button className="ghost" disabled={busy} onClick={() => setStep('id')}>تغيير</button>
+      </main>
+    );
+
   return (
     <main className="screen">
       <Hero onBack={onBack} title="أصدقاؤك" active sig={'friends' + friends.length}>
@@ -76,35 +115,9 @@ export default function Friends({ online, onBack, onToast }) {
       ))}
       {!friends.length && <p className="nbx-note">لم تضف أصدقاء بعد.</p>}
       {sub.status === 'active' && friends.length < max && (
-        <section className="pfields">
-          <label>
-            <span>كلية صديقك</span>
-            <select value={form.fac} onChange={(e) => { setForm({ fac: e.target.value, dep: '', id: form.id }); setFound(null); }}>
-              <option value="">اختر</option>
-              {FACULTIES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>قسمه</span>
-            <select value={form.dep} onChange={(e) => { setForm({ ...form, dep: e.target.value }); setFound(null); }}>
-              <option value="">اختر</option>
-              {faculty?.departments.map((x) => <option key={x} value={x}>{x}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>رقمه الجامعي</span>
-            <input inputMode="numeric" value={form.id} onChange={(e) => { setForm({ ...form, id: e.target.value.replace(/\D/g, '') }); setFound(null); }} />
-          </label>
-          {found ? (
-            <>
-              <p className="nbx-note">هل تضيف {found.name}؟ لا يمكنك تبديله بنفسك لاحقاً.</p>
-              <button className="primary" disabled={busy} onClick={add}>نعم، أضفه</button>
-            </>
-          ) : (
-            <button className="primary" disabled={busy || !deptId || !form.id} onClick={search}>بحث</button>
-          )}
-        </section>
+        <button className="primary" onClick={() => { setPick({ faculty: null, department: '', id: '' }); setStep('faculty'); }}>إضافة صديق</button>
       )}
+      {sub.status === 'active' && friends.length >= max && <p className="nbx-note">وصلت إلى عدد أصدقائك المسموح.</p>}
     </main>
   );
 }
