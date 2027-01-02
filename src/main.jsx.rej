@@ -1,0 +1,10 @@
+--- src/main.jsx	2026-12-27 13:58:22.481000341 +0000
++++ src/main.jsx	2026-12-27 13:58:22.481285479 +0000
+@@ -2,6 +2,7 @@
+ import { createRoot } from 'react-dom/client';
+ import App from './App.jsx';
+ import './styles/base.css';
++import './styles/anim.css';
+ import { initNative } from './lib/native.js';
+ import { applySettings, loadSettings } from './lib/settings.js';
+ import { SettingsProvider } from './lib/SettingsContext.jsx';

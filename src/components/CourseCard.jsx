@@ -1,19 +1,22 @@
 import Icon from './Icon.jsx';
 import { useState } from 'react';
 import { isPass } from '../lib/grades.js';
+import CountUp from './CountUp.jsx';
 
-export default function CourseCard({ course, pass }) {
+// index: ترتيب البطاقة داخل السنة، يحدد تأخير ظهورها بالتتابع
+export default function CourseCard({ course, pass, index = 0 }) {
   const [open, setOpen] = useState(false);
   const ok = isPass(course, pass);
+  const i = Math.min(index, 10);
   return (
-    <button type="button" className={`course ${ok ? 't-vg' : 't-fail'}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <button type="button" className={`course ${ok ? 't-vg' : 't-fail'}`} style={{ '--i': i }} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
       <span className="c-head">
         <span className="c-name">{course.name}</span>
-        <b className="c-total">{course.total}</b>
+        <b className="c-total"><CountUp value={course.total} final={course.total} ms={600} delay={i * 80 + 100} /></b>
         <span className={'chev' + (open ? ' open' : '')} aria-hidden="true"><Icon name="back" size={16} /></span>
       </span>
-      {open && (
-        <span className="c-more">
+      <span className="c-more" aria-hidden={!open}>
+        <span className="cm">
           <span className="c-line">
             <small>{course.label}</small>
           </span>
@@ -41,7 +44,7 @@ export default function CourseCard({ course, pass }) {
             </span>
           )}
         </span>
-      )}
+      </span>
     </button>
   );
 }

@@ -1,0 +1,26 @@
+--- src/pages/Result.jsx	2026-12-27 13:58:22.481077376 +0000
++++ src/pages/Result.jsx	2026-12-27 13:58:22.481358274 +0000
+@@ -1,7 +1,9 @@
+-import { useMemo, useState } from 'react';
++import { useEffect, useMemo, useState } from 'react';
+ import Hero, { HeroChip } from '../components/Hero.jsx';
+ import ScoreRing from '../components/ScoreRing.jsx';
+ import CourseCard from '../components/CourseCard.jsx';
++import CourseList from '../components/CourseList.jsx';
++import CountUp from '../components/CountUp.jsx';
+ import ShareSheet from '../components/ShareSheet.jsx';
+ import PullIndicator from '../components/PullIndicator.jsx';
+ import Icon from '../components/Icon.jsx';
+@@ -100,10 +110,10 @@
+ 
+       <div className="result">
+         <div className="result-side">
+-          <section className={'summary t-' + g.tone}>
++          <section className={'summary t-' + g.tone + (settled ? ' settled' : '')} style={{ '--rd': ringMs + 'ms' }}>
+             <div className="ring-wrap">
+               <ScoreRing value={total.avg} tone={g.tone} />
+-              <div className="ring-num"><b>{total.avg == null ? '—' : fmt(total.avg)}</b><span>المعدل العام</span></div>
++              <div className="ring-num"><b>{total.avg == null ? '—' : <CountUp value={total.avg} run={active} ms={ringMs} delay={200} format={fmt} />}</b><span>المعدل العام</span></div>
+             </div>
+             <ul className="kpis">
+               <li><b>{g.label}</b><span>التقدير العام</span></li>

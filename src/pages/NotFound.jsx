@@ -9,7 +9,7 @@ export default function NotFound({ kind, code, faculty, department, studentId, o
       <Hero title="النتيجة" onBack={onBack} active={active} sig={String(kind)}>
         <HeroText badge={`${faculty.name} · ${department}`} title="النتيجة" sub={offline ? 'تعذّر الاتصال' : failed ? 'تعذّر إكمال البحث' : 'لا توجد علامات'} />
       </Hero>
-      <div className="center-msg" role="status">
+      <div className={'center-msg' + (offline ? '' : ' nf')} role="status">
         <div className="empty-ico" aria-hidden="true">
           {failed ? (
             <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -17,8 +17,11 @@ export default function NotFound({ kind, code, faculty, department, studentId, o
             </svg>
           ) : (
             <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M21 21l-4.3-4.3M8.5 8.5l5 5M13.5 8.5l-5 5" />
+              <g className="nf-mag">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M21 21l-4.3-4.3" />
+              </g>
+              <path className="nf-x" d="M8.5 8.5l5 5M13.5 8.5l-5 5" pathLength="100" />
             </svg>
           )}
         </div>

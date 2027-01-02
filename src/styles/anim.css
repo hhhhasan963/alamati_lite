@@ -1,0 +1,73 @@
+/* ===== حركات علاماتي لايت — تُستورد في main.jsx بعد base.css ===== */
+
+/* الشعار المضمّن (SVG): الحجم يتحكم به عرض العنصر */
+.lmark{display:block;position:relative}
+.lmark svg{display:block;width:100%;height:auto;overflow:visible}
+
+/* ---- شاشة البداية: كان الحجم على img والآن على الشعار المضمّن ---- */
+.splash .lmark{width:min(88vw,70vh,520px);transition:transform .8s cubic-bezier(.65,0,.25,1)}
+
+/* ---- مؤشر الانتظار: نقاط الشعار تقفز بالتتابع (من اليمين لليسار) ---- */
+.lloader{display:grid;justify-items:center;gap:6px}
+.lloader .lmark{width:var(--ls,100px);animation:lfloat 1.5s ease-in-out infinite alternate}
+.lloader .p-dot{transform-box:fill-box;transform-origin:center;animation:ldotv 1.1s ease-in-out infinite}
+.lloader .p-dot.d2{animation-delay:.14s}
+.lloader .p-dot.d3{animation-delay:.28s}
+.lloader .p-dot.d4{animation-delay:.42s}
+.lcap{margin:0;color:var(--muted);font-size:.9rem}
+.skel-loader{display:grid;justify-items:center;padding:4px 0}
+@keyframes lfloat{to{transform:translateY(-5px)}}
+@keyframes ldotv{0%,70%,100%{transform:translateY(0)}35%{transform:translateY(-16px) scale(1.15)}}
+
+/* ---- حلقة المعدل تمتلئ (276.5 = محيط الدائرة r=44) ---- */
+.ring .rg{transition:stroke-dasharray .6s ease}
+.summary:not(.settled) .ring .rg{animation:ringfill var(--rd,1.4s) cubic-bezier(.3,.6,.2,1) .2s backwards}
+.summary:not(.settled){animation:cardIn .4s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes ringfill{from{stroke-dasharray:0 276.5}}
+
+/* ---- ظهور المواد بالتتابع (--i = ترتيب البطاقة من 0 إلى 10) ---- */
+@keyframes cardIn{from{opacity:0;transform:translateY(18px)}}
+@keyframes failPulse{from{box-shadow:0 0 0 0 rgba(220,60,60,.5)}to{box-shadow:0 0 0 10px rgba(220,60,60,0)}}
+.courses:not(.settled) .course{animation:cardIn .42s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0)*80ms + 150ms)}
+.courses:not(.settled) .course.t-fail{animation:cardIn .42s cubic-bezier(.2,.8,.2,1) backwards,failPulse .7s ease-out backwards;animation-delay:calc(var(--i,0)*80ms + 150ms),calc(var(--i,0)*80ms + 800ms)}
+
+/* ---- فتح المادة بسلاسة (يتطلب WebView حديثاً: Chrome 107+؛ في الأقدم يفتح فوراً دون انزلاق) ---- */
+button.course{gap:0}
+.course>.c-more{display:grid;grid-template-rows:0fr;gap:0;padding-top:0;border-top:0;transition:grid-template-rows .3s ease}
+.course[aria-expanded="true"]>.c-more{grid-template-rows:1fr}
+.course>.c-more>.cm{display:grid;gap:10px;min-height:0;overflow:hidden;margin-top:0;padding-top:0;transition:margin-top .3s ease,padding-top .3s ease}
+.course[aria-expanded="true"]>.c-more>.cm{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+
+/* ---- السحب للتحديث بالشعار ---- */
+.ptr .ptr-ring{position:absolute;inset:0;width:100%;height:100%}
+.ptr .ptr-logo{width:24px;height:auto;display:block}
+.ptr.spin .ptr-ring{animation:spin .9s linear infinite}
+
+/* ---- الترحيب: تحية القبعة (مرة عند ظهور الشريحة الأولى) وانزلاق الشرائح ---- */
+.onb-art .lmark{width:104px}
+.onb-art .lmark .p-cap{transform-box:fill-box;transform-origin:50% 100%;animation:capHi 1.7s ease-in-out .6s both}
+@keyframes capHi{0%,100%{transform:none}30%{transform:translateY(-18px) rotate(-14deg)}45%{transform:translateY(-14px) rotate(-8deg)}60%{transform:translateY(-18px) rotate(-14deg)}}
+.onb-body.fwd{animation:onbF .35s cubic-bezier(.4,0,.2,1) both}
+.onb-body.back{animation:onbB .35s cubic-bezier(.4,0,.2,1) both}
+@keyframes onbF{from{opacity:0;transform:translateX(-60px)}}
+@keyframes onbB{from{opacity:0;transform:translateX(60px)}}
+
+/* ---- لم يُعثر على طالب ---- */
+.center-msg.nf .empty-ico{animation:nfPop .5s ease-out backwards}
+.center-msg.nf .nf-mag{transform-box:view-box;transform-origin:11px 11px;animation:nfMag 1.4s ease-in-out .5s both}
+.center-msg.nf .nf-x{stroke-dasharray:100;animation:nfX .45s ease-out 1.7s backwards}
+.center-msg.nf>:not(.empty-ico){animation:cardIn .4s ease-out backwards}
+.center-msg.nf>:nth-child(2){animation-delay:.3s}
+.center-msg.nf>:nth-child(3){animation-delay:.45s}
+.center-msg.nf>:nth-child(4){animation-delay:.6s}
+.center-msg.nf>:nth-child(5){animation-delay:.75s}
+@keyframes nfPop{from{opacity:0;transform:scale(.6)}60%{transform:scale(1.08)}}
+@keyframes nfMag{0%,100%{transform:none}20%{transform:translate(-3px,2px) rotate(-14deg)}45%{transform:translate(3px,-2px) rotate(12deg)}70%{transform:translate(-2px,1px) rotate(-8deg)}}
+@keyframes nfX{from{stroke-dashoffset:100}}
+
+/* ---- تقليل الحركة: قاعدة base.css العامة تجعل المدد .01ms، وهذا يربك الحركات المتكررة، فنوقفها صراحة ---- */
+@media (prefers-reduced-motion:reduce){
+  .lloader .lmark,.lloader .p-dot{animation:none}
+  .lloader .p-dot{opacity:.75}
+  .ptr.spin .ptr-ring{animation:none}
+}

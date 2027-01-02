@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import './styles/base.css';
+import './styles/anim.css';
 import './lib/keepVisible.js';
 import './styles/inbox.css';
 import { initNative } from './lib/native.js';

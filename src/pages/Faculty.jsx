@@ -1,3 +1,4 @@
+import LogoLoader from '../components/LogoLoader.jsx';
 import WelcomeHero from '../components/WelcomeHero.jsx';
 import OptionList from '../components/OptionList.jsx';
 import FacultyIcon from '../components/FacultyIcon.jsx';
@@ -13,7 +14,7 @@ export default function Faculty({ onPick, onHaveAccount, active }) {
       <WelcomeHero active={active} />
       <h2 className="ask">اختر الكلية</h2>
       <OptionList items={items} onPick={onPick} />
-      {status === 'loading' && <p className="crumb" role="status">جاري تحميل الكليات...</p>}
+      {status === 'loading' && <LogoLoader label="جاري تحميل الكليات" size={96} />}
       {status === 'error' && (
         <div className="retry">
           <p className="crumb">تعذّر تحميل الكليات، تأكد من الاتصال{code ? ` (${code})` : ''}</p>

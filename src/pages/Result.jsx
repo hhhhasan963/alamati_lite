@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useShownStudent } from '../lib/profile.js';
 import Hero, { HeroChip } from '../components/Hero.jsx';
 import ScoreRing from '../components/ScoreRing.jsx';
 import CourseCard from '../components/CourseCard.jsx';
+import CourseList from '../components/CourseList.jsx';
+import CountUp from '../components/CountUp.jsx';
 import ShareSheet from '../components/ShareSheet.jsx';
 import PullIndicator from '../components/PullIndicator.jsx';
 import Icon from '../components/Icon.jsx';
@@ -39,6 +41,14 @@ export default function Result({ student: raw, fetchedAt, refreshing, online, ac
   const all = useMemo(() => current(student), [student]);
   const total = useMemo(() => stats(all, pass), [all, pass]);
   const g = gradeOf(total.avg, pass);
+  // نوقف حركة الدخول بعد أول عرض كي لا تُعاد عند كل رجوع إلى تبويب العلامات
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!active || settled) return undefined;
+    const t = setTimeout(() => setSettled(true), 2600);
+    return () => clearTimeout(t);
+  }, [active, settled]);
+  const ringMs = 900 + Math.round((total.avg ?? 0) * 9);
   const [openYears, setOpenYears] = useState(() => new Set());
   const toggle = (y) =>
     setOpenYears((o) => {
@@ -102,7 +112,7 @@ export default function Result({ student: raw, fetchedAt, refreshing, online, ac
             </ul>
             <div className="ring-wrap">
               <ScoreRing value={total.avg} tone={g.tone} />
-              <div className="ring-num"><b>{total.avg == null ? '—' : fmt(total.avg)}</b><span>المعدل العام</span></div>
+              <div className="ring-num"><b>{total.avg == null ? '—' : <CountUp value={total.avg} run={active} ms={ringMs} delay={200} format={fmt} />}</b><span>المعدل العام</span></div>
             </div>
           </section>
 
@@ -157,7 +167,7 @@ export default function Result({ student: raw, fetchedAt, refreshing, online, ac
                       <small>{coursesPhrase(gr.courses.length)}</small>
                       <em className={tone}>{gr.avg == null ? '—' : fmt(gr.avg)}</em>
                     </button>
-                    {open && <div className="courses">{gr.courses.map((c) => <CourseCard key={c.id} course={c} pass={pass} />)}</div>}
+                    {open && <CourseList>{gr.courses.map((c, i) => <CourseCard key={c.id} course={c} pass={pass} index={i} />)}</CourseList>}
                   </section>
                 );
               })}

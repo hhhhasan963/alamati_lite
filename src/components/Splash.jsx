@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import logo from '../assets/logo.png';
+import LogoMark from './LogoMark.jsx';
+import { playSwarm as playSplash } from '../anim/swarm.js';
 
-// شاشة البداية: الشعار على كامل الصفحة ثم تنتقل إلى الرئيسية.
-// duration = مدة العرض بالميلي ثانية (3000 = 3 ثوانٍ).
+// شاشة البداية: الشعار يُبنى بحركة «سرب» (2.2 ثانية) ثم ينتقل إلى الرئيسية.
+// duration = مدة العرض بالميلي ثانية (3000 = 3 ثوانٍ). لا تجعلها أقل من 3000 كي تكتمل الحركة.
 export default function Splash({ onDone, duration = 3000 }) {
   const [leaving, setLeaving] = useState('');
-  const img = useRef(null);
+  const box = useRef(null);
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.add('splashing');
-    const boot = document.getElementById('boot');
-    const drop = () => boot?.remove();
-    img.current?.decode?.().then(drop, drop);
+    // شاشة #boot لا تحمل صورة الآن: نُزيلها عند أول رسم
+    const raf = requestAnimationFrame(() => document.getElementById('boot')?.remove());
+    const stop = playSplash(box.current);
     const start = Math.max(200, duration - 800);
     const move = setTimeout(() => {
-      const el = img.current;
+      const el = box.current;
       const to = [...document.querySelectorAll('.hero2 .hl, .brand img')].map((x) => x.getBoundingClientRect()).find((r) => r.width > 0 && r.height > 0);
       if (!el || !to) {
         setLeaving(' leaving');
@@ -29,15 +30,17 @@ export default function Splash({ onDone, duration = 3000 }) {
     }, start);
     const done = setTimeout(onDone, start + 800);
     return () => {
+      cancelAnimationFrame(raf);
       clearTimeout(move);
       clearTimeout(done);
+      stop();
       root.classList.remove('splashing');
     };
   }, [duration, onDone]);
 
   return (
     <div className={'splash' + leaving} role="img" aria-label="علاماتي لايت">
-      <img ref={img} src={logo} alt="" draggable="false" />
+      <LogoMark ref={box} />
     </div>
   );
 }

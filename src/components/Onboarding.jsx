@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { pushBack } from '../lib/backStack.js';
 import { useModal } from '../hooks/useModal.js';
 import Icon from './Icon.jsx';
-import logo from '../assets/logo.png';
+import LogoMark from './LogoMark.jsx';
 
 // شرح قصير يظهر عند أول فتح فقط (ويمكن إعادته من الإعدادات): شاشتان.
 const SLIDES = [
@@ -28,10 +28,17 @@ export default function Onboarding({ open, onDone }) {
   done.current = onDone;
   const idx = useRef(0);
   idx.current = i;
+  // اتجاه الانزلاق يُحسب مرة عند تغيّر الشريحة فقط، فلا تُعاد الحركة إن أعاد الأب رسم المكوّن
+  const slide = useRef({ i: 0, dir: '' });
+  if (slide.current.i !== i) slide.current = { i, dir: i > slide.current.i ? ' fwd' : ' back' };
+  const dir = slide.current.dir;
   useModal(open, box);
 
   useEffect(() => {
-    if (open) setI(0);
+    if (open) {
+      setI(0);
+      slide.current = { i: 0, dir: '' };
+    }
   }, [open]);
 
   // زر الرجوع في أندرويد: يرجع شريحة، وفي الأولى يتخطى الشرح
@@ -55,9 +62,9 @@ export default function Onboarding({ open, onDone }) {
       <div className="onb-top">
         <button className="onb-skip" onClick={onDone}>تخطي</button>
       </div>
-      <div className="onb-body" key={s.key}>
+      <div className={'onb-body' + dir} key={s.key}>
         <div className="onb-art" aria-hidden="true">
-          {i === 0 ? <img src={logo} alt="" draggable="false" /> : <Icon name="user" size={64} stroke={1.6} />}
+          {i === 0 ? <LogoMark /> : <Icon name="user" size={64} stroke={1.6} />}
         </div>
         <h2 id={titleId} ref={titleRef} tabIndex={-1} data-autofocus>{s.title}</h2>
         <p>{s.text}</p>

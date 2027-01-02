@@ -1,4 +1,5 @@
 import Hero, { HeroText } from '../components/Hero.jsx';
+import LogoLoader from '../components/LogoLoader.jsx';
 
 // هيكل (Skeleton) يحاكي صفحة النتيجة بدل الدائرة: ملخص + فصلان + بطاقات مواد
 export default function Searching({ onBack, active, faculty, department }) {
@@ -8,6 +9,9 @@ export default function Searching({ onBack, active, faculty, department }) {
         <HeroText badge={faculty ? `${faculty.name} · ${department}` : undefined} title="جاري البحث" sub="نبحث عن علاماتك" />
       </Hero>
       <div className="skel-wrap" role="status" aria-busy="true" aria-live="polite">
+        <div className="skel-loader">
+          <LogoLoader label="جاري البحث" size={96} />
+        </div>
         <div className="skel-summary" aria-hidden="true">
           <i className="skel skel-ring" />
           <div>
@@ -30,7 +34,6 @@ export default function Searching({ onBack, active, faculty, department }) {
             <i className="skel skel-line w40" />
           </div>
         ))}
-        <p className="skel-note">جاري البحث...</p>
       </div>
     </main>
   );
